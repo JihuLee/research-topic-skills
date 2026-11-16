@@ -14,7 +14,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview.png" alt="개요: topic-scout에 주제를 찾게 하거나 novelty-gate에 아이디어 하나를 검토하게 합니다. novelty-gate는 arXiv와 OpenAlex에서 논문을 읽습니다. 통과한 아이디어는 research-brief로 가서 팀이나 에이전트용 연구 계획이 됩니다. 비공개 프로필과 ledger가 스킬에 정보를 주고, 새 판정은 사용자가 동의할 때만 저장됩니다.">
+  <img src="docs/images/overview.png" alt="개요: topic-scout에 주제를 찾게 하거나 novelty-gate에 아이디어 하나를 검토하게 합니다. novelty-gate는 arXiv와 OpenAlex에서 논문을 읽습니다. 통과한 아이디어는 research-brief로 가서 팀이나 에이전트용 연구 계획이 됩니다. 비공개 실험 결과, 프로필, ledger가 scout에 재료(이상 현상, 취향, 부활 조건, 재사용할 도구)를 주고, 새 판정은 사용자가 동의할 때만 저장됩니다.">
 </picture>
 
 ## 설치
@@ -79,6 +79,8 @@ C3도 검증해줘
 C2를 선행 연구와 안 겹치게 다듬어줘
 C1로 연구 계획 써줘
 ```
+
+scout는 내 기록도 재료로 씁니다. 실험 결과에서 측정한 이상 현상이나 지난 아이디어의 부활 조건을 강한 근거로 쳐 줍니다. 예전 질문을 판가름했던 도구는 새 질문에 다시 씁니다. 한 세부 태스크에서 계속 실패하면 인접한 설정으로 반 걸음 옮깁니다.
 
 근접 후보(near miss)로 끝나도 거기서 멈추지 않습니다. 가장 가까운 논문을 전문으로 읽고, 그 논문이 밝힌 가정이나 한계를 공략할 수 있으면 아이디어를 한 번 다듬어 다시 검증합니다. 나중에 직접 요청할 수도 있습니다("C2 다듬어줘", "near miss 후보들 다시 다듬어줘").
 

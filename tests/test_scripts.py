@@ -474,6 +474,99 @@ class TestSharpenAndPass(unittest.TestCase):
         self.assertEqual(r(depth="quick")["screen"], 0)
 
 
+class TestSaturationAnchorsSynthesis(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.prof = os.path.join(self.d, "prof")
+        run(pinit.main, ["--dir", self.prof, "--interests", "x"])
+        self.lp = os.path.join(self.prof, "ledger.jsonl")
+        e = lambda i, date, verdict, nov, sub, track="t1", **kw: dict(
+            id=i, date=date, title=f"title {i}", claim="claim", verdict=verdict, novelty=nov, subtask=sub, track=track, **kw)
+        rows = [e("A1", "2026-01-01", "near-miss", 3, "bench-a"),
+                e("A2", "2026-01-02", "killed", 2, "bench-a", revival="a new public split without leakage"),
+                e("A3", "2026-01-03", "closed", 2, "bench-a"),
+                e("A4", "2026-01-04", "killed", 1, "bench-a",
+                  killers=[{"title": "P", "why": "a shuffled-label control removes the effect"}]),
+                e("B1", "2026-01-02", "killed", 2, "bench-b"), e("B2", "2026-01-03", "killed", 2, "bench-b"),
+                e("B3", "2026-01-04", "near-miss", 3, "bench-b"),
+                e("O1", "2026-01-05", "near-miss", 3, "bench-c", track="t2", near_miss_b0="promote if the probe gap exceeds 2 points")]
+        write(self.lp, "\n".join(json.dumps(r) for r in rows) + "\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def test_saturation(self):
+        found = ledger.saturation([json.loads(l) for l in read(self.lp).splitlines()])
+        self.assertEqual([(f["subtask"], f["run"], f["ids"]) for f in found], [("bench-a", 3, ["A2", "A3", "A4"])])
+        rc, out = run(ledger.main, ["saturation", self.lp, "--track", "t1"])
+        self.assertIn("SATURATED bench-a: last 3 rejected", out)
+        rc, out = run(ledger.main, ["saturation", self.lp, "--track", "t2"])
+        self.assertIn("no saturated sub-task", out)
+        self.assertEqual(run(ledger.main, ["validate", self.lp])[0], 0)
+
+    def test_revivals_without_titles(self):
+        rc, out = run(ledger.main, ["revivals", self.lp, "--exclude-track", "t1"])
+        self.assertIn("O1 [near-miss] flip evidence: promote if the probe gap", out)
+        self.assertNotIn("A2", out)
+        self.assertNotIn("title", out)
+        rc, out = run(ledger.main, ["revivals", self.lp, "--track", "t1"])
+        self.assertIn("revival: a new public split", out)
+        self.assertIn("killer reason: a shuffled-label control", out)
+
+    def test_track_and_card_show_saturation(self):
+        tracks.create(self.prof, "t1", "One focus sentence.")
+        rc, out = run(tracks.main, ["show", self.prof, "t1"])
+        self.assertIn("SATURATED sub-task: bench-a", out)
+        s = settings.resolve(profile=self.prof, cwd=self.d, today="2026-02-01", env={}, track="t1")
+        self.assertTrue(any("saturated sub-task: bench-a" in n and "focus edit" in n for n in s["notes"]))
+        s = settings.resolve(profile=self.prof, cwd=self.d, today="2026-02-01", env={}, scope="global")
+        self.assertTrue(any("saturated sub-task: bench-a" in n for n in s["notes"]))
+
+    def test_gate_summary_subtask_and_revival_reach_ledger(self):
+        g = os.path.join(self.d, "g")
+        os.makedirs(g)
+        dump({"date": "2026-02-02", "candidates": [{"id": "C1", "title": "t", "claim": "c", "status": "killed",
+              "novelty": 2, "feasibility": 4, "subtask": "bench-a", "revival": "needs a harder split"}]},
+             os.path.join(g, "gate_summary.json"))
+        run(ledger.main, ["add", self.lp, "--from-summary", g])
+        row = [json.loads(l) for l in read(self.lp).splitlines() if "2026-02-02-C1" in l][0]
+        self.assertEqual((row["subtask"], row["revival"]), ("bench-a", "needs a harder split"))
+
+    def test_scout_lint_anchors_transfer_synthesis(self):
+        out = os.path.join(self.d, "scout")
+        os.makedirs(out)
+        base = {"source": "corpus", "level": "medium", "hypothesis": "h", "rank": 3}
+        rows = [dict(base, id="C1", status="annotated",
+                     anchor={"kind": "own-b0-anomaly", "source": "results/r1/RESULT.md:12", "quote": "delta -0.3, CI [-1.0, 0.5]"}),
+                dict(base, id="C2", status="merged"), dict(base, id="C3", status="merged"),
+                dict(base, id="C4", status="annotated", synthesized_from=["C2", "C3"],
+                     transfer={"from": "L7", "operator": "a shuffled control that removes the claimed signal"}),
+                dict(base, id="C5", status="annotated", anchor={"kind": "ledger-revival", "ledger_id": "A2", "quote": "q"})]
+        write(os.path.join(out, "candidates.jsonl"), "\n".join(json.dumps(r) for r in rows) + "\n")
+        write(os.path.join(out, "details.md"), "# d\n")
+        write(os.path.join(out, "report.md"), "# Topic scout\n\n## C1 · a — Not checked\n\n## C4 · b — Not checked\n\n"
+                                              "## C5 · c — Not checked\n")
+        rc, o = run(lint.lint_scout, out)
+        self.assertEqual(rc, 0, o)
+        rows[0]["anchor"] = {"kind": "hunch", "quote": "q"}
+        rows[1]["status"] = "annotated"
+        rows[3]["transfer"] = {"from": "L7"}
+        rows[4]["status"] = "parked"
+        write(os.path.join(out, "candidates.jsonl"), "\n".join(json.dumps(r) for r in rows) + "\n")
+        rc, o = run(lint.lint_scout, out)
+        self.assertEqual(rc, 1)
+        for needle in ("anchor.kind 'hunch' unknown", "its status must be merged", "transfer needs from and operator",
+                       "status must be one of"):
+            self.assertIn(needle, o)
+
+    def test_corpus_scan_finds_result_anomalies(self):
+        res = os.path.join(self.d, "results")
+        os.makedirs(res)
+        write(os.path.join(res, "RESULT.md"), "Summary.\nUnexpectedly, the baseline won on the shifted split (delta -0.3).\n")
+        rc, _ = run(scan.main, [res, "--out", os.path.join(self.d, "scan.md")])
+        self.assertIn("RESULT.md:2", read(os.path.join(self.d, "scan.md")))
+
+
 class TestFreeze(unittest.TestCase):
     def test_roundtrip_and_tamper(self):
         d = tempfile.mkdtemp()

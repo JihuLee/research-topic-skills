@@ -89,6 +89,13 @@ profile: ~/research-profile (found)
   - **Gap first.** Landscape candidates start from an exact sentence in a recent paper that states an assumption, a limitation or an untested condition, or from two contradicting results. The hypothesis tests that sentence. Each record names the paper it argues with and who relies on the assumed answer.
   - **Ranking** weighs what the first test teaches, **novelty headroom**, own-asset edge, taste fit and cost. Headroom comes from the quick search: a quoted gap raises it, while negative patterns (naive A + B, plain domain transfer) and close competitors lower it. "Not found" alone never raises it above the middle.
   - **Cascade.** The gate first screens several candidates cheaply, then vets the most promising. A failed top pick no longer ends a standard run.
+  - **Your own evidence counts as an anchor.** Three things anchor a candidate just like a paper's quote, and are never marked `no-anchor`:
+    - a measured anomaly in your own experiment results (`own-b0-anomaly`: file, line and the numbers);
+    - a mismatch between your code and its equations (`code-theory-gap`);
+    - a ledger entry's revival condition (`ledger-revival`).
+  - **Methodological transfer (lens 10).** At levels high and medium, the scout reads killer reasons, revival conditions (`ledger.py revivals`) and your lessons. It lifts tools that settled earlier questions, such as a diagnostic probe, a baseline construction, a control or a metric audit, and applies them to a structurally similar problem in the current focus. In a track it takes only the abstract tool from other tracks, never their topic.
+  - **Flag resolution before ranking.** A candidate flagged "a standard tool already solves it" is rewritten, once, with a condition under which that baseline structurally fails, if such a condition occurs in practice. Two flagged candidates may be merged when together they break the baseline and escape a close competitor's assumption. Adding one's module to the other's loss is never a merge.
+  - **Saturation pivot.** If the last three or more gated ideas on the same sub-task were rejected, the settings card and `tracks.py show` mark it saturated. The scout then keeps your core analytical lens but moves the setting half a step: an adjacent modality, static to sequential, or symmetric to asymmetric context. It also suggests a matching focus edit.
 - **Tracks (one fixed topic).** Some people scout across all their topics; others fix one topic per session and iterate. Say "fix this session on <topic>" or `track: <name>` to start or resume a **track**: a named topic with a focus sentence, stored in `tracks/<name>.json` in your profile.
   - In a track, ideas come only from the focus and the track's own history: earlier candidates, and ledger entries with that `track`. Topics from other tracks are never used as seeds.
   - Earlier candidates are never proposed again, and numbering continues (C13, C14, …).
@@ -182,6 +189,8 @@ One JSON object per line. Validate with `scripts/ledger.py validate`. Write `tit
 | `parent` | | id of an earlier entry for the same topic (a revision or re-check) |
 | `history` | | earlier values, appended by `ledger.py update` |
 | `track` | | the topic track the entry belongs to |
+| `subtask` | | short slug of the sub-task or benchmark (for saturation) |
+| `revival` | | what would have to change for a rejected idea to come back |
 
 ```json
 {"id": "2026-02-03-T2", "date": "2026-02-03", "title": "...", "claim": "...", "verdict": "near-miss", "stage": "gate", "novelty": 3, "feasibility": 5, "killers": [], "near_miss_b0": "...", "tags": ["uncertainty"], "report": "gate-.../"}
@@ -305,7 +314,7 @@ All scripts use only the Python standard library.
 | `lit_fetch.py` | gate, scout | Literature commands (details below) |
 | `quote_check.py` | gate, scout | Checks that each FT quote in `evidence.jsonl` occurs in the cited text, after normalising ligatures, line-break hyphens and whitespace. A near match is rejected when the differing words include a negation, a number or a comparison word |
 | `report_lint.py` | all | `gate OUT_DIR`: summary schema, kill evidence, four baselines, B0, coverage, and the human reports. `scout OUT_DIR`: candidate records and the human reports. `human REPORT.md`: one human report. `brief`: unfilled fields, placeholders, literature URL count, threshold hash |
-| `ledger.py` | all | `validate`, `list`, `check` (near-duplicates; `--also` for other wordings), `family` (a topic's revision chain and how many revisions ended as near misses), `add` (including `--from-summary`), `update` (keeps `history`), `index` (writes `ledger_index.md`; also after every add or update) |
+| `ledger.py` | all | `validate`, `list`, `check` (near-duplicates; `--also` for other wordings), `saturation` (sub-tasks whose last 3+ entries were rejected), `revivals` (revival conditions and killer reasons without titles; `--track` / `--exclude-track`), `family` (a topic's revision chain and how many revisions ended as near misses), `add` (including `--from-summary`), `update` (keeps `history`), `index` (writes `ledger_index.md`; also after every add or update) |
 | `lessons.py` | gate | `select` (lessons for a run, by tier and tags), `similar`, `apply` (add, edit, adopt, merge, archive), `tally` (counters from `gate_summary.json`), `review` (tidy-up candidates), `mark-reviewed` |
 | `freeze.py` | gate, brief | `template`; `freeze` (sha256 of canonical JSON plus a snapshot; refuses to re-freeze a changed file); `verify`; `amend --reason [--after-results]` (logs every change; after results it accepts only provably tighter numbers and refuses changed prose conditions) |
 | `corpus_scan.py` | scout | Indexes leads in a corpus; refuses the home directory, the root, and folders that contain the home directory |
@@ -398,6 +407,12 @@ python3 tools/validate_skills.py                          # Agent Skills spec, p
 
 ## Changelog
 
+- **1.1.0** — Lessons from running the scout, gate and B0 loop over many tracks.
+  - Your own result anomalies (`own-b0-anomaly`), code–theory gaps and ledger revival conditions are first-class anchors and are never marked `no-anchor`.
+  - New lens 10, methodological transfer: abstract tools from the ledger and `lessons.md`, even from other tracks (tools only, never topics).
+  - Flag resolution before ranking: a baseline-breaking contract, or a synthesis of two flagged candidates (never naive A + B).
+  - Saturation pivot: `ledger.py saturation`, plus saturation in `tracks.py show` and on the settings card; adjacent half-step pivots.
+  - `ledger.py revivals`; `subtask` and `revival` fields from gate summaries to the ledger; the scout lint checks anchors, transfers and syntheses; `corpus_scan.py` flags result anomalies.
 - **1.0.0** — Aimed at ideas that can actually pass, without lowering the bar.
   - Rubric: before any experiment, a 4 needs four stated conditions; an unobserved effect alone no longer forces a 3. Gate summaries record `difference`, `conclusion_at_stake` and, for a near miss, `missing_for_4`, and the lint requires the first two for a PASS.
   - Templates show a pre-experiment PASS and a sharpened candidate, not only near misses.

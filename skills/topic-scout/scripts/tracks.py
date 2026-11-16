@@ -9,9 +9,9 @@ Subcommands (PROFILE is the profile directory)
   new PROFILE NAME --focus TEXT [--tags a,b]   create a track (name: lowercase letters, digits, hyphens)
   edit PROFILE NAME [--focus TEXT] [--tags a,b]
   list PROFILE                                 one line per track
-  show PROFILE NAME [--max N]                  focus, tags, the next candidate number, and every earlier
-                                               candidate: scout records in the track file plus ledger
-                                               entries whose "track" is NAME (gated verdicts)
+  show PROFILE NAME [--max N]                  focus, tags, the next candidate number, saturated sub-tasks,
+                                               and every earlier candidate: scout records in the track file
+                                               plus ledger entries whose "track" is NAME (gated verdicts)
   record PROFILE NAME OUT_DIR                  add a scout run's candidates.jsonl to the track
                                                (new ids are added, known ids get their latest status)
 """
@@ -21,6 +21,9 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ledger import saturation  # noqa: E402  (same folder)
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 
@@ -90,7 +93,7 @@ def summary(profile, name):
     return {"name": name, "focus": t.get("focus"), "tags": t.get("tags", []),
             "next_candidate": f"C{next_number(t, entries)}",
             "earlier": len(t.get("candidates", [])) + len(entries), "closed": closed,
-            "file": track_path(profile, name)}
+            "saturated": saturation(entries), "file": track_path(profile, name)}
 
 
 def short(s, n):
@@ -154,6 +157,9 @@ def main(argv=None):
         print(f"focus: {t.get('focus')}")
         print(f"tags: {', '.join(t.get('tags', [])) or '-'}")
         print(f"next candidate: C{next_number(t, entries)}")
+        for f in saturation(entries):
+            print(f"SATURATED sub-task: {f['subtask']} (last {f['run']} rejected in a row: {', '.join(f['ids'])}). "
+                  "Keep the core lens, pivot the setting half a step, and suggest a focus edit to the user.")
         print("Do not propose any of these again; build on them only as the track's own history.\n")
         rows = [(c.get("run", ""), c.get("id"), c.get("status", "?"), c.get("hypothesis", "")) for c in t.get("candidates", [])]
         rows += [(e.get("date", ""), e.get("id"), e.get("verdict"), e.get("title", "")) for e in entries]

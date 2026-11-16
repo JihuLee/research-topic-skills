@@ -27,6 +27,9 @@ import re
 import sys
 
 LESSON_RESULTS = {"caught", "clear", "n/a", "false_alarm"}
+CAND_STATUSES = {"generated", "dropped", "merged", "annotated", "gated"}
+PAPER_ANCHORS = {"assumption", "limitation", "untested-condition", "failure-regime", "contradiction"}
+OWN_ANCHORS = {"own-b0-anomaly", "code-theory-gap"}
 STATUSES = {"pass", "near-miss", "killed", "dropped"}
 TAGS = {"FT", "ABS", "SEC", "FAIL"}
 KILLER_TYPES = {"paper", "classical-equivalence", "theory-forced", "budget", "profile", "ledger", "data", "none"}
@@ -226,6 +229,8 @@ def lint_gate(path, evidence_path=None, threshold=None):
                     L.err(p + f"evidence {pr['evidence']} tag {e.get('tag')} != report tag {pr.get('tag')}")
         bl = c.get("baselines") or {}
         b0 = c.get("b0") or {}
+        if c.get("subtask") is not None and not nonempty(c.get("subtask")):
+            L.err(p + "subtask must be a non-empty string")
         par = c.get("parent")
         if par is not None and not (par in ids and par != cid) and not re.match(r"^\S+-\S+$", str(par)):
             L.err(p + f"parent {par!r} is neither a candidate in this summary nor a ledger id")
@@ -376,13 +381,49 @@ def lint_scout(out):
                 for k in ("id", "source", "level", "status", "hypothesis"):
                     if not nonempty(c.get(k)):
                         L.err(f"candidates.jsonl:{n}: missing {k}")
+                where = f"candidates.jsonl:{n} ({c.get('id')})"
+                if c.get("status") and c["status"] not in CAND_STATUSES:
+                    L.err(f"{where}: status must be one of {sorted(CAND_STATUSES)}")
+                an = c.get("anchor")
+                if an is not None:
+                    kind = an.get("kind") if isinstance(an, dict) else None
+                    if kind in PAPER_ANCHORS:
+                        need = ("url", "quote")
+                    elif kind in OWN_ANCHORS:
+                        need = ("source", "quote")
+                    elif kind == "ledger-revival":
+                        need = ("ledger_id", "quote")
+                    else:
+                        L.err(f"{where}: anchor.kind {kind!r} unknown")
+                        need = ()
+                    for k in need:
+                        if not nonempty(an.get(k)):
+                            L.err(f"{where}: anchor of kind {kind} needs {k}")
+                    if kind in OWN_ANCHORS and nonempty(an.get("source")) and not re.search(r":\d+$", an["source"]):
+                        L.warn(f"{where}: anchor.source should be path:line")
+                tr = c.get("transfer")
+                if tr is not None and not (isinstance(tr, dict) and nonempty(tr.get("from")) and nonempty(tr.get("operator"))):
+                    L.err(f"{where}: transfer needs from and operator")
                 cands.append(c)
         idl = [c.get("id") for c in cands]
         if len(set(idl)) != len(idl):
             L.err("candidates.jsonl: duplicate ids")
+        byid = {c.get("id"): c for c in cands}
+        for c in cands:
+            src = c.get("synthesized_from")
+            if src is None:
+                continue
+            if not (isinstance(src, list) and len(src) == 2):
+                L.err(f"candidate {c.get('id')}: synthesized_from must list exactly two ids")
+                continue
+            for i in src:
+                if i not in byid:
+                    L.err(f"candidate {c.get('id')}: synthesized_from {i} is not in candidates.jsonl")
+                elif byid[i].get("status") != "merged":
+                    L.err(f"candidate {c.get('id')}: {i} was merged into it, so its status must be merged")
     if not os.path.exists(os.path.join(out, "details.md")):
         L.err("details.md missing (the audit record)")
-    ranked = sorted((c for c in cands if c.get("status") != "dropped"), key=lambda c: -(c.get("rank") or 0))
+    ranked = sorted((c for c in cands if c.get("status") not in ("dropped", "merged")), key=lambda c: -(c.get("rank") or 0))
     top = [c["id"] for c in ranked[:3] if c.get("id")]
     gated = [c["id"] for c in cands if c.get("status") == "gated" and c.get("id")]
     ids = sorted(set(top + gated))

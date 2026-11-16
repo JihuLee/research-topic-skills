@@ -62,6 +62,7 @@ Write the machine-readable summary to `<out>/gate_summary.json`, not into any ma
       "id": "C1",
       "title": "Short title",
       "claim": "One-sentence claim.",
+      "subtask": "short-slug-of-the-sub-task-or-benchmark",
       "novelty": 3,
       "feasibility": 5,
       "status": "near-miss",
@@ -119,6 +120,8 @@ Write the machine-readable summary to `<out>/gate_summary.json`, not into any ma
 - `baselines` and `b0` are required for `pass` and `near-miss`.
 - `difference` and `conclusion_at_stake` are required for `pass` (the rubric's conditions for 4), and recommended for `near-miss`, which also states `missing_for_4`.
 - A pre-experiment PASS does not need an observed effect. It needs the four conditions, an FT-verified closest prior, feasibility ≥ 3 and a designed B0. Do not hold a candidate at 3 only because its B0 has not run.
+- `subtask` (recommended): a short slug of the specific sub-task or benchmark. Copied into the ledger, it lets topic-scout notice a sub-task where idea after idea is rejected (saturation).
+- `revival` (recommended for `killed`): what would have to change for the idea to come back, in one line. Copied into the ledger for later revival and methodological transfer.
 - `parent` (optional) links a sharpened candidate to the one it revises: a candidate id in this summary, or a ledger id from an earlier run. A candidate with `sharpen` must have a `parent`, a `basis` evidence id tagged FT, and two or more `queries`.
 - `verdict` is `pass` if any candidate passes, else `none`.
 - `track` (optional): the topic track this run belongs to; `ledger.py add --from-summary` copies it into the entries.

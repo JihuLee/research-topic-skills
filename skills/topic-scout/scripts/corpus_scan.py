@@ -9,7 +9,8 @@ Finds leads, not findings:
   code    : clamps/clips, stop-gradients, epsilons, magic constants, schedules, scaling knobs,
             hack markers, special-case guards (Python, notebooks)
   hotspot : heavy linear-algebra or search calls inside loops (Python AST)
-  record  : verdicts, closest priors, lessons, pilots/B0 in notes and past reports
+  record  : verdicts, closest priors, lessons, pilots/B0 and result anomalies (candidate
+            own-b0-anomaly anchors) in notes, result files and past reports
 Read the hits that matter; the scan only tells you where to look.
 Refuses (exit 2) the home directory, the filesystem root, and any folder that contains the home directory.
 """
@@ -50,6 +51,8 @@ RECORD = [
     ("prior", r"\b(closest prior|direct prior|prior work|killer)\b|선행"),
     ("lesson", r"\b(lessons?|pitfalls?|post[- ]mortem)\b|교훈"),
     ("pilot", r"\b(B0|pilot|oracle|headroom|kill condition|sealed)\b"),
+    ("result-anomaly", r"\b(unexpected\w*|anomal\w*|surpris\w*|contrary to|reversed|opposite sign|did not (?:replicate|reproduce|hold)|"
+                       r"worse than (?:the )?baseline|baseline (?:won|wins|beat)|collaps\w*|diverg\w*)\b"),
 ]
 HEAVY = {"inv", "inverse", "pinv", "solve", "lstsq", "eig", "eigh", "svd", "cholesky", "det", "logdet",
          "cdist", "pdist", "matmul", "einsum", "bmm", "fft", "fft2", "ifft", "rfft", "sort", "argsort",

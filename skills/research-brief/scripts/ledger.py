@@ -5,8 +5,10 @@ One JSON object per line. Required keys: id, date (YYYY-MM-DD), title, claim, ve
 verdict in: pass, near-miss, killed, dropped, closed, none, pending
 
 Optional keys include parent (the id of an earlier entry for the same topic: a revision or
-re-check), history (earlier values, kept by `update`) and track (the topic track the entry
-came from; see topic-scout's tracks.py). Entries are never deleted.
+re-check), history (earlier values, kept by `update`), track (the topic track the entry
+came from; see topic-scout's tracks.py), subtask (a short slug of the sub-task or benchmark)
+and revival (what would have to change for a rejected idea to come back). Entries are
+never deleted.
 
 Subcommands
   validate LEDGER
@@ -22,6 +24,12 @@ Subcommands
   update LEDGER --id ID --set key=value [--set key=value ...]
       Values are parsed as JSON when possible (numbers, lists), otherwise kept as strings.
       The old values are appended to the entry's history.
+  saturation LEDGER [--track NAME] [--min N]
+      Sub-tasks whose latest N or more gated entries in a row were rejected (verdict killed,
+      or novelty <= 2). Default N = 3. A saturated sub-task calls for an adjacent pivot.
+  revivals LEDGER [--track NAME | --exclude-track NAME]
+      Revival conditions, near-miss flip evidence and killer reasons, without titles or claims:
+      material for reviving ideas and for abstract methodological transfer.
   family LEDGER --id ID
       Show the topic family of ID (its parent chain and later revisions, oldest first), with
       verdicts and how many sharpens ended as near misses.
@@ -86,6 +94,10 @@ def problems(entry):
         errs.append("parent must be the id of an earlier entry")
     if entry.get("history") is not None and not isinstance(entry.get("history"), list):
         errs.append("history must be a list")
+    if entry.get("subtask") is not None and not (isinstance(entry["subtask"], str) and entry["subtask"].strip()):
+        errs.append("subtask must be a non-empty string")
+    if entry.get("revival") is not None and not isinstance(entry["revival"], str):
+        errs.append("revival must be a string")
     if entry.get("track") is not None and not (isinstance(entry["track"], str) and re.match(r"^[a-z0-9][a-z0-9-]*$", entry["track"])):
         errs.append("track must be a track name (lowercase letters, digits, hyphens)")
     return errs
@@ -106,6 +118,32 @@ def families(entries):
     for v in fam.values():
         v.sort(key=lambda e: (str(e.get("date", "")), str(e.get("id", ""))))
     return fam
+
+
+def rejected(e):
+    nov = e.get("novelty")
+    return e.get("verdict") == "killed" or (isinstance(nov, int) and nov <= 2)
+
+
+def saturation(entries, min_run=3):
+    """Per sub-task, the run of consecutive rejected entries at the end (date order).
+    Returns [{"subtask", "run", "ids"}] for runs of at least min_run."""
+    by = {}
+    for e in entries:
+        st = (e.get("subtask") or "").strip()
+        if st:
+            by.setdefault(st, []).append(e)
+    out = []
+    for st, es in by.items():
+        es.sort(key=lambda e: (str(e.get("date", "")), str(e.get("id", ""))))
+        run = []
+        for e in reversed(es):
+            if not rejected(e):
+                break
+            run.append(e.get("id"))
+        if len(run) >= min_run:
+            out.append({"subtask": st, "run": len(run), "ids": list(reversed(run))})
+    return sorted(out, key=lambda x: -x["run"])
 
 
 def short(text, n):
@@ -221,6 +259,8 @@ def entries_from_summary(summary, report_path):
             "track": summary.get("track"),
             "parent": parent,
             "notes": f"sharpened from {par}: {sh.get('change')}" if sh else None,
+            "subtask": c.get("subtask"),
+            "revival": c.get("revival"),
         })
     return out
 
@@ -253,6 +293,9 @@ def main(argv=None):
         sub.choices[name].add_argument("--no-index", action="store_true", help="do not refresh ledger_index.md")
     sp = sub.add_parser("index"); sp.add_argument("ledger"); sp.add_argument("--out"); sp.add_argument("--track")
     sp = sub.add_parser("family"); sp.add_argument("ledger"); sp.add_argument("--id", required=True)
+    sp = sub.add_parser("saturation"); sp.add_argument("ledger"); sp.add_argument("--track"); sp.add_argument("--min", type=int, default=3)
+    sp = sub.add_parser("revivals"); sp.add_argument("ledger")
+    g = sp.add_mutually_exclusive_group(); g.add_argument("--track"); g.add_argument("--exclude-track")
     a = p.parse_args(argv)
 
     entries = load(a.ledger)
@@ -282,6 +325,38 @@ def main(argv=None):
                 continue
             ks = "; ".join(k.get("title", "") for k in e.get("killers") or [])
             print(f"{e.get('date')} {e.get('id')} [{e.get('verdict')}] {e.get('title')}" + (f"  killers: {ks}" if ks else ""))
+        return 0
+
+    if a.cmd == "saturation":
+        pool = [e for _, e in entries if not a.track or e.get("track") == a.track]
+        found = saturation(pool, a.min)
+        if not found:
+            print("no saturated sub-task" + (" (entries need a subtask field)" if not any(e.get("subtask") for e in pool) else ""))
+        for f in found:
+            print(f"SATURATED {f['subtask']}: last {f['run']} rejected in a row ({', '.join(f['ids'])}). "
+                  "Keep the core lens and pivot the setting half a step.")
+        return 0
+
+    if a.cmd == "revivals":
+        n = 0
+        for _, e in entries:
+            if a.track and e.get("track") != a.track:
+                continue
+            if a.exclude_track and e.get("track") == a.exclude_track:
+                continue
+            parts = []
+            if e.get("revival"):
+                parts.append(f"revival: {e['revival']}")
+            if e.get("near_miss_b0"):
+                parts.append(f"flip evidence: {e['near_miss_b0']}")
+            whys = [k.get("why") for k in e.get("killers") or [] if k.get("why")]
+            if whys:
+                parts.append("killer reason: " + "; ".join(whys))
+            if parts:
+                n += 1
+                print(f"- {e.get('id')} [{e.get('verdict')}] " + " | ".join(parts))
+        if not n:
+            print("no revival conditions or killer reasons recorded")
         return 0
 
     if a.cmd == "family":

@@ -81,6 +81,13 @@ corpus + profile + ledger ─► topic-scout ─► shortlist ─► novelty-gat
   - **빈틈부터.** 문헌 기반 후보는 최근 논문이 밝힌 가정, 한계, 시험하지 않은 조건을 담은 정확한 문장이나, 서로 충돌하는 두 결과에서 출발한다. 가설은 그 문장을 시험하는 형태로 쓴다. 각 기록에는 어느 논문과 다투는지, 누가 그 가정에 기대는지를 적는다.
   - **순위**는 첫 실험이 주는 정보, **신규성 여지**, 보유 자산, 취향, 비용으로 매긴다. 신규성 여지는 빠른 검색에서 나온다. 인용한 빈틈이 있으면 오르고, 흔한 조합·단순 도메인 이동 같은 패턴이나 가까운 경쟁 논문이 있으면 내려간다. "못 찾음"만으로는 중간 이상이 되지 않는다.
   - **단계식 검증.** 여러 후보를 먼저 가볍게 훑은 뒤 가장 유망한 것을 검증한다. 그래서 standard에서도 1위 후보 하나가 떨어졌다고 실행이 끝나지 않는다.
+  - **내 증거도 근거(anchor)다.** 아래 세 가지는 논문 인용과 같은 등급의 근거이고, `no-anchor`로 감점하지 않는다.
+    - 내 실험 결과에서 측정한 이상 현상(`own-b0-anomaly`: 파일, 줄, 수치)
+    - 코드와 수식의 불일치(`code-theory-gap`)
+    - ledger 항목의 부활 조건(`ledger-revival`)
+  - **방법론 이식(렌즈 10).** level high/medium에서 탈락 사유, 부활 조건(`ledger.py revivals`), 내 교훈을 읽는다. 예전 질문을 판가름했던 도구(진단 probe, 대조군 구성법, 통제 실험, 지표 감사)를 꺼내 지금 주제의 구조가 같은 문제에 옮긴다. 트랙 안에서는 다른 트랙의 주제는 가져오지 않고 추상화한 도구만 가져온다.
+  - **순위 전 플래그 해소.** "표준 도구가 이미 해결" 플래그가 붙은 후보는, 그 단순 대조군이 구조적으로 작동하지 못하는 조건이 실제로 있으면 그 조건을 넣어 한 번 다시 쓴다. 플래그가 붙은 두 후보는 합쳤을 때 단순 대조군도 깨지고 가까운 경쟁 논문의 가정도 벗어나는 경우에만 합친다. 한쪽 모듈에 다른 쪽 loss를 더하는 식의 결합은 하지 않는다.
+  - **포화 시 인접 이동.** 같은 세부 태스크에서 최근 gate 후보가 3번 이상 연속 탈락하면, 설정 카드와 `tracks.py show`가 포화(saturated)로 표시한다. scout는 핵심 분석 렌즈는 유지하고 설정을 반 걸음 옮긴다(인접 모달리티, 정적에서 순차로, 대칭에서 비대칭 맥락으로). 트랙 초점을 같은 방향으로 조정하자고도 제안한다.
 - **트랙(주제 고정).** 모든 주제를 대상으로 탐색하고 싶은 사람도 있고, 세션마다 주제 하나를 정해 반복하고 싶은 사람도 있다. "이 세션은 <주제>로 고정" 또는 `track: <이름>`이라고 하면 **트랙**이 시작되거나 이어진다. 트랙은 주제 문장이 붙은 이름이고, 프로필의 `tracks/<이름>.json`에 저장된다.
   - 트랙 안에서는 고정한 주제와 그 트랙의 이력(이전 후보, 같은 `track`의 ledger 항목)에서만 아이디어를 만든다. 다른 트랙의 주제는 재료로 쓰지 않는다.
   - 이전 후보는 다시 내지 않고, 번호는 이어서 붙인다(C13, C14, …).
@@ -172,6 +179,8 @@ $EDITOR ~/research-profile/profile.md                                        # j
 | `parent` | | 같은 주제의 이전 항목 id(수정판이나 재검토) |
 | `history` | | `ledger.py update`가 남기는 이전 값 |
 | `track` | | 항목이 속한 주제 트랙 |
+| `subtask` | | 세부 태스크나 벤치마크의 짧은 이름(포화 감지용) |
+| `revival` | | 탈락한 아이디어가 되살아나려면 무엇이 바뀌어야 하는지 |
 
 ```json
 {"id": "2026-02-03-T2", "date": "2026-02-03", "title": "...", "claim": "...", "verdict": "near-miss", "stage": "gate", "novelty": 3, "feasibility": 5, "killers": [], "near_miss_b0": "...", "tags": ["uncertainty"], "report": "gate-.../"}
@@ -300,7 +309,7 @@ ledger는 두 가지에 쓰인다.
 | `lit_fetch.py` | gate, scout | `arxiv`(날짜 필터, 엄격한 키워드), `openalex`(관련도 검색과 날짜 필터), `citing`(forward citation), `resolve`(인용 존재 확인; arXiv id도 OpenAlex를 먼저 조회하고, `--no-arxiv` 지원), `pdf`(받기와 텍스트 추출). `--save-abstracts DIR`로 초록을 파일로 남겨 ABS 인용도 대조할 수 있다. HTTP 429가 나면 한 번만 짧게 재시도한 뒤 안내와 함께 바로 실패한다. OpenAlex는 하루 한도가 있다(키 없이 검색 약 100번, 무료 키를 쓰면 약 10배). openalex.org Settings에서 키를 받아 `export OPENALEX_API_KEY=...`로 설정한다 |
 | `quote_check.py` | gate, scout | `evidence.jsonl`의 FT 인용이 원문에 실제로 있는지 정규화해서 대조한다(합자, 줄바꿈 하이픈, 공백). 비슷하지만 부정어, 숫자, 비교어가 다르면 거부한다 |
 | `report_lint.py` | 모두 | `gate OUT_DIR`: summary 스키마, 탈락 근거, 대조군 4종, B0, coverage, 사람용 보고서. `scout OUT_DIR`: 후보 기록과 사람용 보고서. `human REPORT.md`: 사람용 보고서 하나. `brief`: 빈 항목, 자리표시, 문헌 URL 수, 임계값 해시 |
-| `ledger.py` | 모두 | `validate`, `list`, `check`(근접 중복; 다른 표현은 `--also`), `family`(주제의 수정 계열과 근접 후보로 끝난 수정 횟수), `add`(`--from-summary` 포함), `update`(`history` 기록), `index`(`ledger_index.md` 생성; add·update 뒤에도 자동) |
+| `ledger.py` | 모두 | `validate`, `list`, `check`(근접 중복; 다른 표현은 `--also`), `saturation`(최근 3개 이상 연속 탈락한 세부 태스크), `revivals`(제목 없이 부활 조건과 탈락 사유; `--track` / `--exclude-track`), `family`(주제의 수정 계열과 근접 후보로 끝난 수정 횟수), `add`(`--from-summary` 포함), `update`(`history` 기록), `index`(`ledger_index.md` 생성; add·update 뒤에도 자동) |
 | `lessons.py` | gate | `select`(층과 태그로 이번 실행에 적용할 교훈 선택), `similar`, `apply`(add, edit, adopt, merge, archive), `tally`(`gate_summary.json`에서 카운터 갱신), `review`(정리 후보), `mark-reviewed` |
 | `freeze.py` | gate, brief | `template`; `freeze`(정규화 JSON의 sha256과 스냅샷; 바뀐 파일의 재고정은 거부); `verify`(어긋나면 실패); `amend --reason [--after-results]`(수정 이력을 `.amendments.jsonl`에 남김; 결과를 본 뒤에는 확실히 강화된 숫자만 받고 산문 조건 변경은 거부) |
 | `corpus_scan.py` | scout | 코퍼스에서 단서 위치를 색인한다. 홈 디렉터리, 루트, 홈을 포함하는 폴더는 거부한다 |
@@ -387,6 +396,12 @@ python3 tools/validate_skills.py               # Agent Skills 규격과 이식�
 
 ## 변경 이력
 
+- **1.1.0** — 여러 트랙에서 scout, gate, B0 루프를 돌려 보며 얻은 개선.
+  - 내 실험 결과의 이상 현상(`own-b0-anomaly`), 코드–수식 불일치, ledger 부활 조건을 1등급 근거로 다루고, `no-anchor`로 감점하지 않는다.
+  - 렌즈 10(방법론 이식)을 추가했다. ledger와 `lessons.md`의 추상 도구를 쓰고, 다른 트랙에서는 도구만 가져오고 주제는 가져오지 않는다.
+  - 순위 전 플래그 해소를 추가했다. 단순 대조군을 깨는 조건을 넣어 다시 쓰거나, 플래그가 붙은 두 후보를 합친다. 단순 A + B 결합은 하지 않는다.
+  - 포화 시 인접 이동을 추가했다. `ledger.py saturation`이 생겼고, `tracks.py show`와 설정 카드에도 포화가 표시된다.
+  - `ledger.py revivals`를 추가했다. gate 요약의 `subtask`와 `revival`이 ledger로 넘어가고, scout lint가 근거, 이식, 합성을 검사하고, `corpus_scan.py`가 결과 파일의 이상 현상 단서를 찾는다.
 - **1.0.0** — 기준을 낮추지 않고 실제로 통과할 만한 아이디어에 닿도록 바꿨다.
   - 채점 기준: 실험 전에는 4점에 네 조건을 요구하고, 효과를 아직 관측하지 않았다는 이유만으로 3점을 주지 않는다. gate 요약에 `difference`, `conclusion_at_stake`, 근접 후보면 `missing_for_4`를 남기고, lint는 PASS에 앞의 두 항목을 요구한다.
   - 템플릿에 근접 후보 예시뿐 아니라 실험 전 PASS 예시와 다듬은 후보 예시를 넣었다.

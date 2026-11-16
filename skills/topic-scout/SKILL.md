@@ -3,7 +3,7 @@ name: topic-scout
 description: Finds research topics tailored to one researcher. A level sets how much it uses their own papers, code and past reviews (high) versus only their field and recent literature (low); a depth sets how far it vets (quick = candidates only, standard = screen the top 3 and vet the best, full = vet the top 3 through the novelty-gate skill). Drops only objectively infeasible or already-rejected ideas. Use it when someone asks to find, brainstorm or scout research topics, follow-ups to their work, or what to work on next, in any language. For interactive use with a researcher, not for autonomous research pipelines.
 compatibility: Claude Code or Codex, used together with the novelty-gate skill. Needs web access. Python 3.8+ stdlib scripts; pymupdf optional for scanning PDFs.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Topic scout
@@ -44,6 +44,8 @@ What level and depth change, with quotas, ranking weights and query budgets: [re
 ### Track rules
 A track fixes one topic across runs; the user's scout-drop-scout loop stays inside it. Without a track, ideas may come from all topics.
 - **Material:** only the track's focus and its own history: `python3 scripts/tracks.py show <profile> <track>` and `python3 scripts/ledger.py index <ledger> --track <track>`. The landscape scan stays inside the focus. Near-misses and assets from other topics are not seeds.
+- **What may cross tracks:** abstract tools only. From other tracks' ledger entries (`ledger.py revivals <ledger> --exclude-track <track>`) and from `lessons.md`, you may take a diagnostic probe, a baseline construction, a control, a metric audit or a revival-condition pattern. Restate it in domain-free words, and use it inside this track's focus (lens 10). Never take or name another track's topic, domain or data.
+- **Saturation:** if `tracks.py show` lists a saturated sub-task, follow the saturation pivot in [references/landscape_scan.md](references/landscape_scan.md).
 - **No repeats:** never propose a candidate listed by `tracks.py show` again. Number new ones from the next id it prints.
 - **Duplicate check stays global:** `ledger.py check … --track <track>`. A hit marked "other track" is a one-line drop reason. Do not explore it or mention other topics otherwise, even if they appear in your own memory or notes.
 - Pass the track to novelty-gate, and after the report run `python3 scripts/tracks.py record <profile> <track> <out>`.
@@ -53,10 +55,16 @@ A track fixes one topic across runs; the user's scout-drop-scout loop stays insi
 - **Landscape** (low: all; medium: half; high: a fifth): follow [references/landscape_scan.md](references/landscape_scan.md) and write `<out>/landscape.md`.
 
 ## 3. Generate, breadth first
-Apply the lenses in [references/generation_lenses.md](references/generation_lenses.md) within the level's quota. Aim for 10–20 candidates, numbered C1, C2, … and saved to `<out>/candidates.jsonl` in the record format given there. With subagents, fix the lens list first, then fan out 4–6 lenses. Never drop an idea here for being "weak".
+Apply the lenses in [references/generation_lenses.md](references/generation_lenses.md) within the level's quota. Anchors first: a paper's quoted gap, or your own material's anomaly in an experiment result, code–theory gap or ledger revival condition. At levels high and medium, add 1–2 candidates from lens 10 (methodological transfer). Aim for 10–20 candidates, numbered C1, C2, … and saved to `<out>/candidates.jsonl` in the record format given there. With subagents, fix the lens list first, then fan out 4–6 lenses. Never drop an idea here for being "weak".
 
 ## 4. Pre-filter on facts
-Follow [references/prefilter.md](references/prefilter.md): drop only for an exclusion, the ground-truth policy, an impossible budget, provably unavailable data, a ledger duplicate with a named killer, or a named paper that already contains the result. Flag everything else for the gate. `ledger.py check` is word-based, so pass the idea in other words too (`--also "<…>"`) and skim `ledger_index.md` (run `ledger.py index <ledger>` if it is missing), not the whole ledger. Run 1–2 quick searches (`scripts/lit_fetch.py`) per top survivor and attach what you find. Update each record's `status` (`dropped`, `annotated`, `gated`).
+Follow [references/prefilter.md](references/prefilter.md): drop only for an exclusion, the ground-truth policy, an impossible budget, provably unavailable data, a ledger duplicate with a named killer, or a named paper that already contains the result. Flag everything else for the gate. `ledger.py check` is word-based, so pass the idea in other words too (`--also "<…>"`) and skim `ledger_index.md` (run `ledger.py index <ledger>` if it is missing), not the whole ledger. Run 1–2 quick searches (`scripts/lit_fetch.py`) per top survivor and attach what you find. Update each record's `status` (`dropped`, `merged`, `annotated`, `gated`).
+
+**Then resolve flags before ranking** (prefilter.md, last section):
+- **Rewrite with a baseline-breaking contract.** For a "standard tool" or "classical root" flag, add the condition under which the simple baseline structurally fails.
+- **Synthesize two candidates.** Merge a "standard tool" candidate with a "close competitor" candidate only when together they define a regime that breaks the baseline and escapes the competitor's assumption. Never sum modules or losses.
+
+Re-run the quick signal on rewritten or merged candidates.
 
 ## 5. Rank and gate
 Rank by what the first test teaches either way, **novelty headroom** (from the quick signal: a quoted gap in the closest related paper raises it; negative-pattern flags and close competitors lower it), own-asset edge (weighted by level), taste fit and cost; weights in [references/levels.md](references/levels.md). Then gate as a **cascade** (same file): depth quick, none; standard, screen the top 3, vet the best one in light mode, let the gate sharpen it once if it falls short, and vet the next one if it still fails (at most 2); full, screen the top 5 and vet the best 3 in full mode.

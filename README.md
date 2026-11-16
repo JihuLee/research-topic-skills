@@ -14,7 +14,7 @@ They chain as **topic-scout → novelty-gate → research-brief**, and each one 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview.png" alt="Overview: you ask topic-scout for topics, or novelty-gate to check one idea. novelty-gate reads papers from arXiv and OpenAlex. A passed idea goes to research-brief, which writes a study plan for a team or an agent. A private profile and ledger feed the skills, and new verdicts are saved only if you agree.">
+  <img src="docs/images/overview.png" alt="Overview: you ask topic-scout for topics, or novelty-gate to check one idea. novelty-gate reads papers from arXiv and OpenAlex. A passed idea goes to research-brief, which writes a study plan for a team or an agent. Your private results, profile and ledger feed the scout (anomalies, taste, revival conditions and reusable tools), and new verdicts are saved only if you agree.">
 </picture>
 
 ## Install
@@ -79,6 +79,8 @@ Check C3 as well.
 Sharpen C2: narrow it to what the closest paper leaves open.
 Write the study plan for C1.
 ```
+
+The scout also builds on your own history. A measured anomaly in your experiment results, or a past idea's revival condition, counts as strong evidence. Tools that settled earlier questions are reused on new ones, and when one sub-task keeps failing, the scout moves half a step to an adjacent setting.
 
 A near miss is not the end. The gate reads the closest paper in full, and if that paper states an assumption or limitation the idea can attack, it sharpens the idea once and checks it again. You can ask for this yourself later ("sharpen C2", "rework the near misses").
 

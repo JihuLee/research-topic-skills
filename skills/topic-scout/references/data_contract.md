@@ -75,7 +75,9 @@ Optional keys:
 - `notes`: string.
 - `parent`: the id of an earlier entry for the same topic (a revision, a re-check or a sharpen). The index shows each family once, with its latest entry.
 - `history`: earlier values, appended by `ledger.py update`. Never edit or delete entries by hand.
-- `track`: the topic track the entry belongs to (lowercase name). In a track, topic-scout uses only that track's entries as material; the duplicate check still covers every entry.
+- `track`: the topic track the entry belongs to (lowercase name). In a track, topic-scout uses only that track's entries as topic material; the duplicate check still covers every entry, and abstract tools may cross tracks.
+- `subtask`: a short slug of the sub-task or benchmark. `ledger.py saturation` flags a sub-task whose last three or more entries were rejected.
+- `revival`: for a rejected idea, what would have to change for it to come back.
 
 Write `title` and `claim` in English, even when reports are in another language. The similarity search compares words and character trigrams, so mixed languages do not match.
 
@@ -101,6 +103,6 @@ One top-level bullet per lesson; indented lines below it belong to it:
   - `profile.md` and the ledger at every level; the ledger is for the duplicate check (`ledger_index.md` plus `ledger.py check`).
   - In a track (`scout_scope: track` or a named track), only the track's focus, its `tracks/<name>.json` and its ledger entries serve as material; the duplicate check stays global.
   - The corpus and `assets.md` at high and medium only.
-  - It does not need `lessons.md`; the gate applies it.
+  - At high and medium, it reads killer reasons, revival conditions (`ledger.py revivals`) and `lessons.md` for abstract tools to transfer (lens 10). Across tracks it takes only the tool, never the topic.
 - **novelty-gate** reads `profile.md`, the lessons selected by `lessons.py select`, and the ledger through `ledger_index.md` and `ledger.py check`. After the user confirms, it appends ledger entries, tallies lesson results, and proposes lesson changes.
 - **research-brief** reads `profile.md` (budgets, `handoff_template`, `content_check_command`), `assets.md`, and the lessons tagged `execution` or `b0` (plus the topic's tags), which go into the brief's gates and operations sections.

@@ -3,7 +3,7 @@ name: novelty-gate
 description: Adversarial novelty and feasibility check for a research idea or proposal, before any experiment. Hunts the closest recent prior work and classical equivalents, verifies decisive quotes in full text, scores novelty and feasibility 1-5, and designs the cheapest experiment that could prove the idea wrong (B0); a near miss gets one sharpening against the closest paper's stated limits. Use it when someone wants to know whether a research idea is new or already done, or asks whether anyone has done it, for a novelty or prior-work check, or for a go/no-go before implementing, in any language. For interactive use with a researcher, not for autonomous research pipelines.
 compatibility: Claude Code or Codex. Needs web access for literature search. Python 3.8+ stdlib scripts; pymupdf or pdftotext optional for PDF text.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Novelty gate
@@ -27,7 +27,7 @@ Decide, with named evidence, whether an idea deserves a pilot. If not, report th
 
 ## Workflow
 1. **Set up.** Read `profile.md`, `assets.md` and `ledger_index.md` (not the whole ledger). Give each candidate 1–3 tags, using the index's tags where they fit. For each candidate run `python3 scripts/ledger.py check <ledger> --claim "<one English sentence>" --also "<the same idea in other words>"`; the check is word-based, so the extra wordings matter. A match with a named killer is reported at once; continue only if the proposal says what changed. Get the lessons to apply with `python3 scripts/lessons.py select <profile> --tags <tags>`. If the run belongs to a topic track (from topic-scout or the user), add `--track <track>` to the check, treat hits from other tracks only as duplicate evidence, and write `"track": "<track>"` into `gate_summary.json`. Create `<out>/notes/`, `<out>/lit/` and an empty `evidence.jsonl`.
-2. **Decompose.** For each candidate write 3–6 atomic claims (what is computed, under which input contract, what improves, how it is measured); the core computation in its most reduced math; the kill condition per claim; and the conclusion at stake. If no conclusion would change, novelty is at most 3.
+2. **Decompose.** For each candidate write 3–6 atomic claims (what is computed, under which input contract, what improves, how it is measured); the core computation in its most reduced math; the kill condition per claim; and the conclusion at stake. If no conclusion would change, novelty is at most 3. Name the sub-task or benchmark as a short `subtask` slug (keep topic-scout's if it gave one).
 3. **Plan coverage.** Rows are claims; columns are query families A–F in [references/search_playbook.md](references/search_playbook.md), with at least three formulations each. The matrix goes into `details.md`; coverage is what makes "not found" meaningful.
 4. **Search.** With subagents, split by claim or family (at most about 7) and brief each with [references/subagent_brief.md](references/subagent_brief.md); their findings are SEC until you check them. Tools: `scripts/lit_fetch.py` (`arxiv`, `openalex`, `citing`, `resolve`, `pdf`; see `--help`) and the host's web search. On arXiv HTTP 429, continue with OpenAlex and log a FAIL.
 5. **Verify.** Pick the 3–6 priors that decide the verdict. Fetch full text (`lit_fetch.py pdf <id or url> --out <out>/lit`, abstracts with `--save-abstracts <out>/lit`), log exact quotes to `evidence.jsonl`, and run `python3 scripts/quote_check.py <out>/evidence.jsonl`; fix or downgrade every failure. Resolve every cited paper.
@@ -35,7 +35,7 @@ Decide, with named evidence, whether an idea deserves a pilot. If not, report th
 7. **Score** novelty and feasibility separately per the rubric, citing evidence ids; feasibility includes the rubric's data-hygiene checks. Before B0, an unobserved effect is not a reason for a 3: check the rubric's four conditions for a 4 and record `difference`, `conclusion_at_stake` and, for a near miss, `missing_for_4`.
 8. **Design B0** for Recommended and Near-miss candidates per [references/b0_design.md](references/b0_design.md), freezing thresholds with `scripts/freeze.py`. For a near miss, the B0 is the minimal evidence that would lift it.
 9. **Write the outputs.**
-   - `details.md` (audit record, English) per [references/details_template.md](references/details_template.md). Killed candidates get evidence and a one-line revival condition, no B0.
+   - `details.md` (audit record, English) per [references/details_template.md](references/details_template.md). Killed candidates get evidence and a one-line revival condition (`revival` in the summary), no B0.
    - `gate_summary.json`, schema in the same template.
    - `report.md` (human report, English) per [references/report_template.md](references/report_template.md) and [references/report_style.md](references/report_style.md), plus `report.<code>.md` if an extra language is set.
    - Run `python3 scripts/report_lint.py gate <out>` and fix every ERROR.

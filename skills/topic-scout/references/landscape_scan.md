@@ -27,6 +27,17 @@ Used for the landscape share of candidates: all of them at level low, half at me
    Tag an entry ABS when its sentence matches the saved abstract (`scripts/quote_check.py`), otherwise SEC.
 4. **Generate candidates from the entries**, anchored entries first, with lens 0 (gap-first) and the other landscape lenses in [generation_lenses.md](generation_lenses.md). Set `source: "landscape"`, point `seed` to the entry, and copy the anchor into the candidate's `anchor`.
 
+## Saturation pivot
+
+When the settings card, `tracks.py show` or `ledger.py saturation` reports a **saturated** sub-task, stop digging there. Saturated means that three or more consecutive gated candidates on the same sub-task or benchmark were rejected (novelty ≤ 2). Then:
+- **Keep the core lens.** Keep the researcher's analytical operator, such as uncertainty quantification, calibration, an information audit or a robustness probe. It is their edge.
+- **Move the target half a step**, to an adjacent setting where the same operator meets different conditions. For example:
+  - change the output modality, or move to an adjacent input modality;
+  - go from static to sequential, or from passive to active inputs;
+  - go from symmetric to asymmetric context, from offline to online, or from a single agent to several.
+- **Frame and search in the pivoted setting.** Write 2–3 frames there and spend part of the query budget on it. Candidates on the saturated sub-task need a new anchor to stay.
+- **Suggest, do not edit.** Propose the matching half-step change of the track's focus to the user, for example `tracks.py edit <profile> <track> --focus "<adjacent focus>"`. Never change the focus yourself.
+
 ## Cautions
 - Landscape ideas sit where many people are looking. Expect more of them to die at the gate. That is why the ledger check and the gate's recency sweep stay on at every level.
 - Do not open the researcher's corpus at level low, even to "check fit". Fit is judged from the profile prose only.

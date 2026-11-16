@@ -11,22 +11,29 @@ The level changes only **where candidates come from** and **how they are ranked*
 |---|---|---|---|
 | Candidate quota (own material : landscape) | 80 : 20 | 50 : 50 | 0 : 100 |
 | Read | corpus (full audit), `assets.md`, ledger, profile | profile, ledger, `assets.md`, a light corpus pass (top leads only) | profile (interests and taste prose) and the ledger, for the duplicate check only. The corpus and `assets.md` are **not opened** |
-| Lenses ([generation_lenses.md](generation_lenses.md)) | own-material lenses 1, 2, 3, 8, 9, plus a few landscape lenses | both groups | landscape lenses 4–7 applied to `landscape.md` entries |
+| Lenses ([generation_lenses.md](generation_lenses.md)) | own-material lenses 1, 2, 3, 8, 9, 10 (1–2 transfer candidates), plus a few landscape lenses | both groups (1–2 transfer candidates from lens 10) | landscape lenses 0 and 4–7 applied to `landscape.md` entries |
 | Ranking weights (info value, novelty headroom, own-asset edge, taste fit, low cost) | 0.30, 0.25, 0.25, 0.10, 0.10 | 0.30, 0.25, 0.15, 0.20, 0.10 | 0.30, 0.30, 0, 0.30, 0.10 |
 
 For ranking, score each criterion 1–5 and store the weighted sum in the record's `rank` field. **Novelty headroom** comes from the quick novelty signal (see [prefilter.md](prefilter.md)):
 
 | Headroom | Signal |
 |---|---|
-| 5 | The candidate is anchored in a quoted limitation, assumption or contradiction of its closest related paper (ABS or FT), and no quick search hit covers that gap |
+| 5 | Anchored, and no quick search hit covers the anchored gap. The anchor is a paper's quoted limitation, assumption or contradiction (ABS or FT), an `own-b0-anomaly` or `code-theory-gap` with its file and numbers, or a `ledger-revival` condition |
 | 4 | Anchored as above, but one related paper is close in the recency window |
-| 3 | No anchor quote; related work exists and differs. "Not found" alone never scores above 3 |
+| 3 | No anchor of any kind; related work exists and differs. "Not found" alone never scores above 3 |
 | 2 | A negative-pattern flag (naive A + B, unexplained extra term, trivial domain swap, standard tool), or several close competitors in the recency window |
-| 1 | A quick hit looks like a near-duplicate (not yet confirmed, so not dropped) | The landscape signal types (open problems, saturated benchmarks, contradictions and so on) are inputs to the lenses, not lenses themselves.
+| 1 | A quick hit looks like a near-duplicate (not yet confirmed, so not dropped) |
+
+The landscape signal types (open problems, saturated benchmarks, contradictions and so on) are inputs to the lenses, not lenses themselves.
 
 The quota is a target share of the raw candidates. With 12 raw candidates at medium, aim for about 6 from own material and 6 from the landscape. If one source runs dry, say so; do not pad it.
 
-**What counts as own material:** the corpus, `assets.md`, the ledger's near-misses, and the researcher's core operator.
+**What counts as own material:**
+- the corpus, including the researcher's own experiment results;
+- `assets.md`;
+- the ledger's near misses and revival conditions;
+- the abstract tools in the ledger and `lessons.md` (lens 10);
+- the researcher's core operator.
 
 **What counts as landscape:** recent literature found by [landscape_scan.md](landscape_scan.md).
 

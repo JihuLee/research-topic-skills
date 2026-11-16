@@ -36,6 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tracks  # noqa: E402  (same folder)
+import ledger  # noqa: E402
 
 LEVELS = ("high", "medium", "low")
 DEPTHS = ("quick", "standard", "full")
@@ -210,6 +211,16 @@ def resolve(level=None, depth=None, gate=None, corpus=None, field=None, cutoff=N
     scope_v, track_info = resolve_track(scope, track, focus, track_tags, prof, pdir, notes)
     if track_info and not field:
         field = track_info["focus"]
+    if track_info:
+        sat = track_info.get("saturated") or []
+    elif pdir:
+        sat = ledger.saturation([e for _, e in ledger.load(os.path.join(pdir, "ledger.jsonl"))])[:3]
+    else:
+        sat = []
+    for f in sat:
+        notes.append(f"saturated sub-task: {f['subtask']} ({f['run']} rejected in a row); keep the core lens and "
+                     "pivot the setting half a step (landscape_scan.md)"
+                     + ("; suggest a focus edit to the user" if track_info else ""))
     if track_info and osrc.startswith("default"):
         out_dir = os.path.join(os.path.dirname(out_dir), f"scout-{today}-{track_info['name']}")
     lang, langsrc = resolve_language(extra_language, prof, notes)
