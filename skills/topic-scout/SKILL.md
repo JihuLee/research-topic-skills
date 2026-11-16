@@ -1,9 +1,9 @@
 ---
 name: topic-scout
-description: Finds research topics tailored to one researcher. A level sets how much it uses their own papers, code and past reviews (high) versus only their field and recent literature (low); a depth sets how far it vets (quick = candidates only, standard = top 1, full = top 3 through the novelty-gate skill). Drops only objectively infeasible or already-rejected ideas. Use it when someone asks to find, brainstorm or scout research topics, follow-ups to their work, or what to work on next, in any language. For interactive use with a researcher, not for autonomous research pipelines.
+description: Finds research topics tailored to one researcher. A level sets how much it uses their own papers, code and past reviews (high) versus only their field and recent literature (low); a depth sets how far it vets (quick = candidates only, standard = screen the top 3 and vet the best, full = vet the top 3 through the novelty-gate skill). Drops only objectively infeasible or already-rejected ideas. Use it when someone asks to find, brainstorm or scout research topics, follow-ups to their work, or what to work on next, in any language. For interactive use with a researcher, not for autonomous research pipelines.
 compatibility: Claude Code or Codex, used together with the novelty-gate skill. Needs web access. Python 3.8+ stdlib scripts; pymupdf optional for scanning PDFs.
 metadata:
-  version: "0.5.1"
+  version: "1.0.0"
 ---
 
 # Topic scout
@@ -59,7 +59,7 @@ Apply the lenses in [references/generation_lenses.md](references/generation_lens
 Follow [references/prefilter.md](references/prefilter.md): drop only for an exclusion, the ground-truth policy, an impossible budget, provably unavailable data, a ledger duplicate with a named killer, or a named paper that already contains the result. Flag everything else for the gate. `ledger.py check` is word-based, so pass the idea in other words too (`--also "<…>"`) and skim `ledger_index.md` (run `ledger.py index <ledger>` if it is missing), not the whole ledger. Run 1–2 quick searches (`scripts/lit_fetch.py`) per top survivor and attach what you find. Update each record's `status` (`dropped`, `annotated`, `gated`).
 
 ## 5. Rank and gate
-Rank by what the first test teaches either way, own-asset edge (weighted by level), taste fit and cost. Then run **novelty-gate**: depth quick, none; standard, the top 1 in light mode; full, the top 3 in full mode.
+Rank by what the first test teaches either way, **novelty headroom** (from the quick signal: a quoted gap in the closest related paper raises it; negative-pattern flags and close competitors lower it), own-asset edge (weighted by level), taste fit and cost; weights in [references/levels.md](references/levels.md). Then gate as a **cascade** (same file): depth quick, none; standard, screen the top 3, vet the best one in light mode, let the gate sharpen it once if it falls short, and vet the next one if it still fails (at most 2); full, screen the top 5 and vet the best 3 in full mode.
 
 ## 6. Report
 - **`<out>/details.md`** (audit record, English): the card with the actual source mix and query count; every candidate with id, one line, lens, source, status, rank, scores if gated and reason; dropped ideas with reasons; related work per candidate with evidence tags.
@@ -69,4 +69,9 @@ Rank by what the first test teaches either way, own-asset edge (weighted by leve
 - Never append to the ledger yourself. The gate proposes entries for gated candidates; offer optional `dropped` entries.
 
 ## Follow-ups
-For follow-ups that name a candidate, such as "check C3" or "write the study plan for C1" (in any language), read `candidates.jsonl` from the latest scout run in the working directory (or the one named). Run novelty-gate on that record (light mode unless asked for full), or research-brief on its gate output; gate it first if it has none.
+For follow-ups that name a candidate, such as "check C3", "sharpen C3" or "write the study plan for C1" (in any language), read `candidates.jsonl` from the latest scout run in the working directory (or the one named). Then:
+- **check:** run novelty-gate on that record (light mode unless asked for full).
+- **sharpen:** run novelty-gate's sharpen on it, reusing its gate evidence, with its ledger id as `parent`.
+- **study plan:** run research-brief on its gate output; gate it first if it has none.
+
+For "rework the near misses", list them with `python3 scripts/ledger.py list <ledger> --verdict near-miss` (add `--track <track>` in a track). Sharpen at most three per request, most recent first, and skip any whose `ledger.py family` chain already ended as a near miss twice.

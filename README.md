@@ -76,8 +76,11 @@ Confirmed in the paper's full text.
 
 ```
 Check C3 as well.
+Sharpen C2: narrow it to what the closest paper leaves open.
 Write the study plan for C1.
 ```
+
+A near miss is not the end. The gate reads the closest paper in full, and if that paper states an assumption or limitation the idea can attack, it sharpens the idea once and checks it again. You can ask for this yourself later ("sharpen C2", "rework the near misses").
 
 ## What you get
 

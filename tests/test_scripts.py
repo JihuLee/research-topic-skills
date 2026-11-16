@@ -383,6 +383,97 @@ class TestTracks(unittest.TestCase):
         self.assertIn("track must be", o)
 
 
+class TestSharpenAndPass(unittest.TestCase):
+    """Pre-experiment PASS needs the rubric's conditions; a sharpen needs a parent, an FT basis and searches."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        text = read(os.path.join(FIX, "good_gate_report.md"))
+        self.s = json.loads(re.search(r"```json\s+gate-summary\s*\n(.*?)```", text, re.S).group(1))
+        c1 = self.s["candidates"][0]
+        c1["missing_for_4"] = "conclusion at stake: in-distribution result already reported"
+        c1a = json.loads(json.dumps(c1))
+        c1a.update({"id": "C1a", "parent": "C1", "title": "C1 under the regime the prior excludes", "novelty": 4,
+                    "status": "pass", "difference": "Tests the method where the prior's stated assumption fails.",
+                    "conclusion_at_stake": "The default calibration choice under shift would change.",
+                    "sharpen": {"basis": "E4", "change": "Narrowed to the excluded regime.", "dropped": "general claim",
+                                "queries": ["q one", "q two"]}})
+        c1a["closest_prior"] = [dict(c1["closest_prior"][0], evidence="E4")]
+        c1a.pop("failing_gate"); c1a.pop("missing_for_4")
+        self.s["candidates"].append(c1a)
+        self.s["verdict"] = "pass"
+        self.s["coverage"].append({"claim": "C1a.a", "A": "done", "B": "done", "C": "done", "D": "done", "E": "done", "F": "done"})
+        write(os.path.join(self.d, "details.md"), text.split("```json")[0])
+        write(os.path.join(self.d, "report.md"), "# Novelty check: x\n\n## Result\nOne idea is recommended.\n\n"
+              "## C1 · first — Near miss\n\n## C1a · sharpened — Recommended (sharpened from C1)\n\n"
+              "## C2 · rank metric — Rejected\n\n## Next step\n- Say: \"write the study plan for C1a\"\n")
+        self.ev = [{"id": "E1", "tag": "FT", "quote": "q"}, {"id": "E4", "tag": "FT", "quote": "assume"}]
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def lint(self):
+        dump(self.s, os.path.join(self.d, "gate_summary.json"))
+        write(os.path.join(self.d, "evidence.jsonl"), "\n".join(json.dumps(e) for e in self.ev) + "\n")
+        return run(lambda a: lint.lint_gate(*a), [self.d, None, None])
+
+    def test_valid_sharpened_pass(self):
+        rc, out = self.lint()
+        self.assertEqual(rc, 0, out)
+
+    def test_pass_needs_conditions(self):
+        del self.s["candidates"][2]["difference"]
+        rc, out = self.lint()
+        self.assertEqual(rc, 1)
+        self.assertIn("status pass needs difference", out)
+
+    def test_sharpen_rules(self):
+        self.ev[1]["tag"] = "ABS"
+        self.s["candidates"][2]["sharpen"]["queries"] = ["only one"]
+        rc, out = self.lint()
+        self.assertIn("full-text (FT) quote", out)
+        self.assertIn("at least two targeted searches", out)
+        self.s["candidates"][2]["parent"] = "C9"
+        rc, out = self.lint()
+        self.assertIn("parent 'C9'", out)
+        del self.s["candidates"][0]["missing_for_4"]
+        rc, out = self.lint()
+        self.assertIn("near-miss without missing_for_4", out)
+
+    def test_ledger_parent_mapping_and_family(self):
+        self.s["candidates"][1]["parent"] = "2025-12-01-C7"
+        dump(self.s, os.path.join(self.d, "gate_summary.json"))
+        lp = os.path.join(self.d, "ledger.jsonl")
+        write(lp, json.dumps({"id": "2025-12-01-C7", "date": "2025-12-01", "title": "old", "claim": "c",
+                              "verdict": "near-miss"}) + "\n")
+        rc, out = run(ledger.main, ["add", lp, "--from-summary", self.d])
+        rows = {json.loads(l)["id"]: json.loads(l) for l in read(lp).splitlines()}
+        self.assertEqual(rows["2026-01-31-C1a"]["parent"], "2026-01-31-C1")
+        self.assertIn("sharpened from C1", rows["2026-01-31-C1a"]["notes"])
+        self.assertEqual(rows["2026-01-31-C2"]["parent"], "2025-12-01-C7")
+        rc, out = run(ledger.main, ["family", lp, "--id", "2026-01-31-C1a"])
+        self.assertIn("2 entries, 1 revisions, 0 revisions ended as near misses", out)
+        run(ledger.main, ["update", lp, "--id", "2026-01-31-C1a", "--set", "verdict=near-miss"])
+        run(ledger.main, ["add", lp, "--json", json.dumps({"id": "X2", "date": "2026-02-01", "title": "t", "claim": "c",
+                                                          "verdict": "near-miss", "parent": "2026-01-31-C1a"})])
+        rc, out = run(ledger.main, ["family", lp, "--id", "X2"])
+        self.assertIn("2 revisions ended as near misses; sharpen again only with new evidence", out)
+
+    def test_scout_cascade_settings(self):
+        prof = os.path.join(self.d, "prof")
+        run(pinit.main, ["--dir", prof, "--interests", "x"])
+        r = lambda **kw: settings.resolve(profile=prof, cwd=self.d, today="2026-11-16", env={}, **kw)
+        s = r()
+        self.assertEqual((s["screen"], s["finalists"]["value"], s["max_vetted"]), (3, 1, 2))
+        self.assertIn("screen top 3 → vet 1 (light mode; up to 2 if the first fails)", settings.card(s))
+        s = r(depth="full")
+        self.assertEqual((s["screen"], s["finalists"]["value"], s["max_vetted"]), (5, 3, 3))
+        s = r(gate=2)
+        self.assertEqual((s["screen"], s["max_vetted"]), (3, 2))
+        self.assertEqual(r(screen=4)["screen"], 4)
+        self.assertEqual(r(depth="quick")["screen"], 0)
+
+
 class TestFreeze(unittest.TestCase):
     def test_roundtrip_and_tamper(self):
         d = tempfile.mkdtemp()

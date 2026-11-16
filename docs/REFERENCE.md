@@ -77,14 +77,18 @@ profile: ~/research-profile (found)
 | depth | Goes until | For example |
 |---|---|---|
 | quick | numbered candidates with quick novelty signals; you pick what to vet | "quick", "candidates only" |
-| standard (default) | the top candidate vetted by `novelty-gate` in light mode | (default) |
-| full | the top three vetted in full mode | "thorough", "in depth" |
+| standard (default) | the top 3 screened, the best one vetted in light mode; if it fails and cannot be sharpened, the next one (at most 2) | (default) |
+| full | the top 5 screened, the best three vetted in full mode | "thorough", "in depth" |
 
 - **Any language:** the agent interprets the request, so Korean or other phrasing works the same way.
 - **Never affected by the level:** exclusions, budgets, the ground-truth policy, the ledger duplicate check, and the gate's standards.
 - **Explicit settings:** you can state any of them directly, for example `level: low`, `depth: full`, `field: …`, `cutoff 2026-01-31`, `out: ./scout`, or a path to your material. The script takes them as `--level`, `--depth`, `--field`, `--cutoff`, `--out`, `--corpus` and `--extra-language`.
 - **Profile defaults:** `scout_level`, `scout_depth` and `corpus_paths` in your profile.
-- **Follow-ups:** candidates are numbered C1, C2, … and saved in `candidates.jsonl`, so you can continue with "gate C3" or "brief C1".
+- **Follow-ups:** candidates are numbered C1, C2, … and saved in `candidates.jsonl`, so you can continue with "gate C3", "sharpen C2" or "brief C1".
+- **How candidates are made and ranked.**
+  - **Gap first.** Landscape candidates start from an exact sentence in a recent paper that states an assumption, a limitation or an untested condition, or from two contradicting results. The hypothesis tests that sentence. Each record names the paper it argues with and who relies on the assumed answer.
+  - **Ranking** weighs what the first test teaches, **novelty headroom**, own-asset edge, taste fit and cost. Headroom comes from the quick search: a quoted gap raises it, while negative patterns (naive A + B, plain domain transfer) and close competitors lower it. "Not found" alone never raises it above the middle.
+  - **Cascade.** The gate first screens several candidates cheaply, then vets the most promising. A failed top pick no longer ends a standard run.
 - **Tracks (one fixed topic).** Some people scout across all their topics; others fix one topic per session and iterate. Say "fix this session on <topic>" or `track: <name>` to start or resume a **track**: a named topic with a focus sentence, stored in `tracks/<name>.json` in your profile.
   - In a track, ideas come only from the focus and the track's own history: earlier candidates, and ledger entries with that `track`. Topics from other tracks are never used as seeds.
   - Earlier candidates are never proposed again, and numbering continues (C13, C14, …).
@@ -269,9 +273,17 @@ Decisive claims (kill, pass, score) need FT.
 - Novelty 1–5 and feasibility 1–5 are scored separately.
 - Verdict classes:
   - **PASS:** novelty ≥ the entry threshold, an FT-verified closest prior, feasibility ≥ 3, and a designed B0.
-  - **NEAR-MISS:** novelty = threshold − 1, with a B0 that could flip it.
+  - **NEAR-MISS:** novelty = threshold − 1. The report names which condition for a 4 is missing.
   - **KILLED:** a named paper, a classical equivalence, or a theory-forced result.
   - **DROPPED:** removed by the scout for an objective reason (exclusion, budget, data, ledger).
+- **3 versus 4 before any experiment.** An effect that has not been measured yet is not a reason to give a 3. A candidate gets a 4 when all four conditions hold:
+  1. its difference from the FT-verified closest prior is defined in one sentence;
+  2. a named conclusion or practice would change if the hypothesis is true, and the mechanism is stated;
+  3. a B0 within budget would decide it;
+  4. no paper, classical equivalence or theory-forced result already settles it.
+
+  A near miss names the condition that is missing.
+- **Sharpen.** A candidate at 3, or at 2 because a prior covers only part of it, gets **one** revision. The revision must rest on a full-text quote of the closest prior's stated assumption, limitation or failure regime. It gets two or three targeted searches on the changed difference, including the prior's forward citations, and the classical and theory checks. It is scored as a new candidate (`C1a`, `parent: C1`). `report_lint.py` checks that the basis quote is FT and that the searches are listed. A family whose revisions ended as near misses twice is not sharpened again without new evidence (`ledger.py family`).
 
 **`gate_summary.json`**
 
@@ -293,7 +305,7 @@ All scripts use only the Python standard library.
 | `lit_fetch.py` | gate, scout | Literature commands (details below) |
 | `quote_check.py` | gate, scout | Checks that each FT quote in `evidence.jsonl` occurs in the cited text, after normalising ligatures, line-break hyphens and whitespace. A near match is rejected when the differing words include a negation, a number or a comparison word |
 | `report_lint.py` | all | `gate OUT_DIR`: summary schema, kill evidence, four baselines, B0, coverage, and the human reports. `scout OUT_DIR`: candidate records and the human reports. `human REPORT.md`: one human report. `brief`: unfilled fields, placeholders, literature URL count, threshold hash |
-| `ledger.py` | all | `validate`, `list`, `check` (near-duplicates; `--also` for other wordings), `add` (including `--from-summary`), `update` (keeps `history`), `index` (writes `ledger_index.md`; also after every add or update) |
+| `ledger.py` | all | `validate`, `list`, `check` (near-duplicates; `--also` for other wordings), `family` (a topic's revision chain and how many revisions ended as near misses), `add` (including `--from-summary`), `update` (keeps `history`), `index` (writes `ledger_index.md`; also after every add or update) |
 | `lessons.py` | gate | `select` (lessons for a run, by tier and tags), `similar`, `apply` (add, edit, adopt, merge, archive), `tally` (counters from `gate_summary.json`), `review` (tidy-up candidates), `mark-reviewed` |
 | `freeze.py` | gate, brief | `template`; `freeze` (sha256 of canonical JSON plus a snapshot; refuses to re-freeze a changed file); `verify`; `amend --reason [--after-results]` (logs every change; after results it accepts only provably tighter numbers and refuses changed prose conditions) |
 | `corpus_scan.py` | scout | Indexes leads in a corpus; refuses the home directory, the root, and folders that contain the home directory |
@@ -386,6 +398,12 @@ python3 tools/validate_skills.py                          # Agent Skills spec, p
 
 ## Changelog
 
+- **1.0.0** — Aimed at ideas that can actually pass, without lowering the bar.
+  - Rubric: before any experiment, a 4 needs four stated conditions; an unobserved effect alone no longer forces a 3. Gate summaries record `difference`, `conclusion_at_stake` and, for a near miss, `missing_for_4`, and the lint requires the first two for a PASS.
+  - Templates show a pre-experiment PASS and a sharpened candidate, not only near misses.
+  - novelty-gate sharpens a near miss once, anchored in the closest prior's full-text limitation, with targeted searches and full re-scoring (`sharpen.md`). It has a screen mode for topic-scout's cascade, and handles "sharpen C1" and "rework the near misses".
+  - topic-scout generates gap first from quoted limitations, assumptions and contradictions. It ranks with novelty headroom, and gates as a cascade: screen 3, vet the best, move on if it fails (standard); screen 5, vet 3 (full).
+  - `ledger.py family`; `scout_settings.py --screen`; parents from gate summaries map to ledger ids.
 - **0.5.1** — Examples, the starter trap and theory-forced lists, and two evals now use general, well-known cases.
 - **0.5.0**
   - Topic tracks. Say "fix this session on <topic>" or `track: <name>`: topic-scout then draws ideas only from that topic and its own history, never re-proposes earlier candidates, and continues their numbering. The duplicate check stays global.

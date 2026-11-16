@@ -22,6 +22,9 @@ Subcommands
   update LEDGER --id ID --set key=value [--set key=value ...]
       Values are parsed as JSON when possible (numbers, lists), otherwise kept as strings.
       The old values are appended to the entry's history.
+  family LEDGER --id ID
+      Show the topic family of ID (its parent chain and later revisions, oldest first), with
+      verdicts and how many sharpens ended as near misses.
   index LEDGER [--out FILE] [--track NAME]
       Write ledger_index.md next to the ledger: one line per topic family (latest entry,
       verdict, killer), grouped by first tag. Agents read this instead of the whole ledger.
@@ -190,8 +193,13 @@ def extract_summary(path):
 
 def entries_from_summary(summary, report_path):
     today = dt.date.today().isoformat()
+    date = summary.get("date", today)
+    local = {c.get("id") for c in summary.get("candidates", [])}
     out = []
     for c in summary.get("candidates", []):
+        par = c.get("parent")
+        parent = f"{date}-{par}" if par in local else par
+        sh = c.get("sharpen") or {}
         status = c.get("status", "pending")
         verdict = status if status in VERDICTS else "pending"
         killers = []
@@ -211,6 +219,8 @@ def entries_from_summary(summary, report_path):
             "near_miss_b0": (c.get("b0") or {}).get("promote_if") if status == "near-miss" else None,
             "report": report_path,
             "track": summary.get("track"),
+            "parent": parent,
+            "notes": f"sharpened from {par}: {sh.get('change')}" if sh else None,
         })
     return out
 
@@ -242,6 +252,7 @@ def main(argv=None):
     for name in ("add", "update"):
         sub.choices[name].add_argument("--no-index", action="store_true", help="do not refresh ledger_index.md")
     sp = sub.add_parser("index"); sp.add_argument("ledger"); sp.add_argument("--out"); sp.add_argument("--track")
+    sp = sub.add_parser("family"); sp.add_argument("ledger"); sp.add_argument("--id", required=True)
     a = p.parse_args(argv)
 
     entries = load(a.ledger)
@@ -271,6 +282,21 @@ def main(argv=None):
                 continue
             ks = "; ".join(k.get("title", "") for k in e.get("killers") or [])
             print(f"{e.get('date')} {e.get('id')} [{e.get('verdict')}] {e.get('title')}" + (f"  killers: {ks}" if ks else ""))
+        return 0
+
+    if a.cmd == "family":
+        fam = families([e for _, e in entries])
+        members = next((v for v in fam.values() if any(e.get("id") == a.id for e in v)), None)
+        if not members:
+            print(f"id {a.id!r} not found")
+            return 1
+        sharpened = [e for e in members if e.get("parent")]
+        for e in members:
+            arrow = f"  <- {e['parent']}" if e.get("parent") else ""
+            print(f"{e.get('date')} {e.get('id')} [{e.get('verdict')}] {e.get('title')}{arrow}")
+        nm = sum(1 for e in sharpened if e.get("verdict") == "near-miss")
+        print(f"{len(members)} entries, {len(sharpened)} revisions, {nm} revisions ended as near misses"
+              + ("; sharpen again only with new evidence" if nm >= 2 else ""))
         return 0
 
     if a.cmd == "index":

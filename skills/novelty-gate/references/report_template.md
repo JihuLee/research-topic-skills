@@ -12,12 +12,12 @@ Put one block per candidate. For a single idea that is the whole report. Keep th
 ## Result
 <One sentence. For example: "No idea is recommended. One idea is a near miss.">
 
-## <id> · <short title> — <Recommended | Near miss | Rejected>
+## <id> · <short title> — <Recommended | Near miss | Rejected>[ (sharpened from <parent id>)]
 novelty score <n>/5 · feasibility score <n>/5
 
 **Idea.** <One or two sentences in plain words.>
 
-**Why.** <Two or three sentences. Name the closest paper and say what it already does and what it does not do.>
+**Why.** <Two or three sentences. Name the closest paper and say what it already does and what it does not do. For a near miss, say which condition for "Recommended" is missing.>
 
 **Closest papers**
 1. <Title> (<first author> et al., <year>). <URL>
@@ -53,4 +53,25 @@ Train a small CNN on CIFAR-10 with and without label smoothing. Measure calibrat
 Continue if label smoothing beats temperature scaling by at least 1 point of calibration error. Stop if not.
 
 **Baselines to beat:** temperature scaling, plain training, focal loss
+```
+
+Example of a Recommended block before any experiment. The topic is abstract on purpose (method M, condition X): copy the structure, not the content. The effect is not observed yet. The gate recommends the idea because the difference is defined, the stakes are named, the closest paper was read in full, and a cheap first test decides it.
+
+```markdown
+## C1a · Method M under condition X, where the closest paper stops — Recommended (sharpened from C1)
+novelty score 4/5 · feasibility score 5/5
+
+**Idea.** Test whether method M still beats the common default when condition X holds. The closest paper excludes X.
+
+**Why.** The closest paper states in its limitations that it assumes X does not occur. Data with X is common, and teams use M by default on it. If M loses under X, that default is wrong for them. Searches on M under X, and on later papers that cite the closest paper, found no paper that settles this.
+
+**Closest papers**
+1. <Title of the closest paper> (<first author> et al., <year>). <URL>
+   It already shows M works without X. It does not test X. Confirmed in the paper's full text.
+
+**First test**
+Run M and the default on a public dataset split by X. Cost: about 3 GPU-hours, no new download.
+Continue if M loses to the default by at least 1 point under X. Stop if it does not.
+
+**Baselines to beat:** the common default, M without changes, a simple X-aware reweighting
 ```

@@ -30,6 +30,7 @@ Write the human report in the style of ASD-STE100 (Simplified Technical English)
 | **Rejected** | a named paper, a known method, or a mathematical fact already covers it (KILLED) |
 | **Removed** | taken out before the novelty check for a practical reason: excluded field, budget, data, or checked before (DROPPED) |
 | **Not checked** | a candidate that was not sent to the novelty check yet |
+| **sharpened from C1** | a revision of candidate C1, narrowed to what its closest paper leaves open; added after the verdict term |
 | **novelty score**, **feasibility score** | 1–5 scores from the rubric |
 | **closest paper** | the prior work nearest to the idea |
 | **first test** | the cheapest experiment that could change the verdict (B0 in `details.md`) |

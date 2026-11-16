@@ -14,7 +14,9 @@ Resolved values
   level      high | medium | low        how much the scout draws on the researcher's own material
   depth      quick | standard | full    quick: candidates only; standard: gate the top 1 in light
                                          mode; full: gate the top 3 in full mode
-  finalists  number of candidates sent to novelty-gate (from depth unless --gate)
+  screen     candidates screened by novelty-gate's screen mode (from depth unless --screen)
+  finalists  candidates vetted in full (from depth unless --gate); at depth standard one more
+             may be vetted if the first fails and cannot be sharpened (cascade, max_vetted)
   corpus     paths to the researcher's material (never used at level low)
   direction  field or direction, if given
   cutoff     literature cutoff date
@@ -38,6 +40,7 @@ import tracks  # noqa: E402  (same folder)
 LEVELS = ("high", "medium", "low")
 DEPTHS = ("quick", "standard", "full")
 FINALISTS = {"quick": 0, "standard": 1, "full": 3}
+SCREEN = {"quick": 0, "standard": 3, "full": 5}
 GATE_MODE = {"quick": "none", "standard": "light", "full": "full"}
 RESEARCH_EXT = {".tex", ".py", ".ipynb", ".pdf", ".bib"}
 
@@ -172,7 +175,7 @@ def resolve_track(scope, name, focus, ttags, prof, pdir, notes):
 
 def resolve(level=None, depth=None, gate=None, corpus=None, field=None, cutoff=None, out=None,
             extra_language=None, profile=None, cwd=None, today=None, env=None,
-            scope=None, track=None, focus=None, track_tags=None):
+            scope=None, track=None, focus=None, track_tags=None, screen=None):
     cwd = cwd or os.getcwd()
     env = os.environ if env is None else env
     today = today or dt.date.today().isoformat()
@@ -193,6 +196,8 @@ def resolve(level=None, depth=None, gate=None, corpus=None, field=None, cutoff=N
     level, lsrc = pick(level, LEVELS, "scout_level", prof, "medium", notes)
     depth, dsrc = pick(depth, DEPTHS, "scout_depth", prof, "standard", notes)
     finalists, fsrc = (gate, "request") if gate is not None else (FINALISTS[depth], f"depth {depth}")
+    screen_n = screen if screen is not None else max(SCREEN[depth], finalists)
+    max_vetted = finalists + (1 if depth == "standard" and gate is None and finalists else 0)
     cutoff, csrc = (cutoff, "request") if cutoff else (today, "default (today)")
     home = os.path.abspath(os.path.expanduser("~"))
     if out:
@@ -215,6 +220,8 @@ def resolve(level=None, depth=None, gate=None, corpus=None, field=None, cutoff=N
         "level": {"value": level, "source": lsrc},
         "depth": {"value": depth, "source": dsrc},
         "finalists": {"value": finalists, "source": fsrc},
+        "screen": screen_n,
+        "max_vetted": max_vetted,
         "gate_mode": GATE_MODE[depth] if finalists else "none",
         "corpus": {"paths": corpus, "source": corsrc},
         "direction": field or None,
@@ -231,7 +238,9 @@ def card(s):
     c = s["corpus"]
     lines = [
         f"level: {s['level']['value']} ({s['level']['source']}) · depth: {s['depth']['value']} ({s['depth']['source']})"
-        + (f" · gate: top {s['finalists']['value']}, {s['gate_mode']} mode" if s["finalists"]["value"]
+        + (f" · gate: screen top {s['screen']} → vet {s['finalists']['value']} ({s['gate_mode']} mode"
+           + (f"; up to {s['max_vetted']} if the first fails)" if s["max_vetted"] > s["finalists"]["value"] else ")")
+           if s["finalists"]["value"]
            else " · gate: none (the user picks what to gate)"),
         "corpus: " + (", ".join(c["paths"]) if c["paths"] else "-") + f" [{c['source']}]",
         f"direction: {s['direction'] or '-'} · cutoff: {s['cutoff']['value']} · out: {s['out_dir']['value']}",
@@ -254,7 +263,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--level", choices=LEVELS)
     p.add_argument("--depth", choices=DEPTHS)
-    p.add_argument("--gate", type=int, help="number of finalists to gate (overrides depth)")
+    p.add_argument("--gate", type=int, help="number of finalists to vet in full (overrides depth)")
+    p.add_argument("--screen", type=int, help="number of candidates to screen first (overrides depth)")
     p.add_argument("--corpus", nargs="*", default=[])
     p.add_argument("--field")
     p.add_argument("--cutoff", type=lambda v: dt.date.fromisoformat(v).isoformat())
@@ -270,7 +280,8 @@ def main(argv=None):
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
     s = resolve(a.level, a.depth, a.gate, a.corpus, a.field, a.cutoff, a.out, a.extra_language,
-                a.profile, a.cwd, a.today, scope=a.scope, track=a.track, focus=a.focus, track_tags=a.track_tags)
+                a.profile, a.cwd, a.today, scope=a.scope, track=a.track, focus=a.focus, track_tags=a.track_tags,
+                screen=a.screen)
     print(json.dumps(s, ensure_ascii=False, indent=2) if a.json else card(s))
     return 0 if s["profile"]["status"] == "found" else 4
 

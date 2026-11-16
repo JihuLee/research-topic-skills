@@ -190,6 +190,7 @@ def lint_gate(path, evidence_path=None, threshold=None):
             L.err(f"lessons[{i}] {les.get('id')}: result must be one of {sorted(LESSON_RESULTS)}")
     ev = load_evidence(evidence_path) if evidence_path else None
 
+    ids = {c.get("id") for c in cands}
     any_pass = False
     for c in cands:
         cid = c.get("id", "?")
@@ -225,8 +226,34 @@ def lint_gate(path, evidence_path=None, threshold=None):
                     L.err(p + f"evidence {pr['evidence']} tag {e.get('tag')} != report tag {pr.get('tag')}")
         bl = c.get("baselines") or {}
         b0 = c.get("b0") or {}
+        par = c.get("parent")
+        if par is not None and not (par in ids and par != cid) and not re.match(r"^\S+-\S+$", str(par)):
+            L.err(p + f"parent {par!r} is neither a candidate in this summary nor a ledger id")
+        sh = c.get("sharpen")
+        if sh is not None:
+            if not isinstance(sh, dict):
+                L.err(p + "sharpen must be an object")
+                sh = {}
+            if not par:
+                L.err(p + "a sharpened candidate needs a parent")
+            if not nonempty(sh.get("change")):
+                L.err(p + "sharpen.change missing (what was narrowed or pivoted)")
+            qs = [q for q in sh.get("queries") or [] if nonempty(q)]
+            if len(qs) < 2:
+                L.err(p + "sharpen.queries needs at least two targeted searches on the changed difference")
+            if not nonempty(sh.get("basis")):
+                L.err(p + "sharpen.basis missing (evidence id of the closest prior's full-text quote)")
+            elif ev is not None:
+                e = ev.get(sh["basis"])
+                if not e:
+                    L.err(p + f"sharpen.basis {sh['basis']} not in evidence file")
+                elif e.get("tag") != "FT":
+                    L.err(p + f"sharpen.basis {sh['basis']} is tagged {e.get('tag')}; a sharpen must rest on a full-text (FT) quote")
         if st == "pass":
             any_pass = True
+            for k in ("difference", "conclusion_at_stake"):
+                if not nonempty(c.get(k)):
+                    L.err(p + f"status pass needs {k} (the rubric's conditions for a novelty of 4)")
             if nov < thr:
                 L.err(p + f"status pass but novelty {nov} < entry_threshold {thr}")
             if isinstance(c.get("feasibility"), int) and c["feasibility"] < 3:
@@ -243,6 +270,8 @@ def lint_gate(path, evidence_path=None, threshold=None):
             if not priors:
                 L.err(p + "closest_prior is empty")
         if st == "near-miss":
+            if not nonempty(c.get("missing_for_4")):
+                L.warn(p + "near-miss without missing_for_4: say which condition for a 4 is missing")
             if nov != thr - 1:
                 L.warn(p + f"near-miss usually has novelty = entry_threshold - 1 ({thr - 1}); got {nov}")
             if not nonempty(c.get("failing_gate")):

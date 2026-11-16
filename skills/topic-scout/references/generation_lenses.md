@@ -2,12 +2,23 @@
 
 Each lens is a different way to look for candidates. Which lenses run depends on the level (see [levels.md](levels.md)):
 - **own-material lenses** (1, 2, 3, 8, 9) read the corpus, `assets.md` and the ledger;
-- **landscape lenses** (4, 5, 6, 7, applied to `landscape.md`) read recent literature;
+- **landscape lenses** (0, 4, 5, 6, 7, applied to `landscape.md`) read recent literature;
 - at level low only the landscape lenses run.
+
+**Gap first, idea second.** An idea written first and checked against papers later usually lands at "incremental" (novelty 3). So fix the anchor before writing the hypothesis:
+- Landscape candidates start from lens 0, and at least half of them must have an `anchor`.
+- Own-material candidates should name the closest paper whose assumption they break, and quote it when possible.
+- A candidate that reads as "apply X to Y" or "combine X and Y" with no anchor is not ready. Rewrite it from an anchor, or keep it with the flag `no-anchor`, which lowers its novelty headroom.
 
 Fix the list before generating; skip lenses the profile excludes. Compute or systems optimization is **not** a default lens. Add it only when the profile allows such topics.
 
 ## Lenses
+
+0. **Gap-first (quote-anchored).** Start from text, not from an idea:
+   - **Anchor:** an exact sentence from a recent paper that states an assumption, a limitation, an untested condition or a failure regime; or two recent results that contradict each other. Quote it (ABS or FT, passing `quote_check.py`) and keep the URL.
+   - **Invert it:** write the hypothesis as a test of the quoted sentence. "The method is not evaluated under X" becomes "Under X, the method's advantage over the default reverses, because …". For a contradiction, write the experiment that decides between the two results.
+   - **State the stakes:** who relies on the assumption or on the result (a benchmark, a default setting, a stated conclusion), and what they would change.
+   - Record the quote in the candidate's `anchor`.
 
 1. **Heuristic → principle.**
    - Start from a code-only trick: a clamp, stop-gradient, epsilon, rescaling, warm-up or special case.
@@ -49,10 +60,12 @@ Fix the list before generating; skip lenses the profile excludes. Compute or sys
 One record per idea. These fields feed the pre-filter and the gate.
 
 ```json
-{"id": "C7", "lens": "assumption-relaxation", "source": "corpus", "level": "medium",
+{"id": "C7", "lens": "gap-first", "source": "landscape", "level": "medium",
  "hypothesis": "one sentence, falsifiable",
- "mechanism": "why it would be true",
- "conclusion_at_stake": "which conclusion or ranking changes if true",
+ "anchor": {"url": "https://…", "quote": "the paper's exact sentence", "tag": "ABS",
+            "kind": "assumption | limitation | untested-condition | failure-regime | contradiction"},
+ "mechanism": "which closest paper's implicit assumption or conclusion this breaks, and why it would break",
+ "conclusion_at_stake": "who relies on that conclusion (benchmark, default, stated result) and what changes for them",
  "contribution": "method | benchmark | analysis | theory | dataset",
  "b0_sketch": "cheapest test, one or two lines",
  "assets": ["owned asset names used, if any"],
@@ -67,7 +80,9 @@ One record per idea. These fields feed the pre-filter and the gate.
 
 Write records in English so they match the ledger; the report uses the profile's language. `source` is one of `corpus`, `assets`, `ledger`, `landscape` or `profile`. Ids are `C1`, `C2`, … in generation order and stay fixed for the whole run, so follow-up requests such as "gate C3" can refer to them.
 
+`mechanism` and `conclusion_at_stake` must be specific. "Could improve robustness" does not count. "The closest paper assumes isotropic noise (anchor), so its estimator is biased when noise is structured, and benchmark B ranks methods under exactly that noise" does.
+
 A good candidate:
 - matters whichever way its B0 turns out;
-- names its conclusion at stake;
+- names its conclusion at stake and the closest paper it argues with;
 - can be killed by a specific paper or experiment.

@@ -73,7 +73,7 @@ Optional keys:
 - `tags`: list.
 - `report`: path or URL.
 - `notes`: string.
-- `parent`: the id of an earlier entry for the same topic (a revision or a re-check). The index shows each family once, with its latest entry.
+- `parent`: the id of an earlier entry for the same topic (a revision, a re-check or a sharpen). The index shows each family once, with its latest entry.
 - `history`: earlier values, appended by `ledger.py update`. Never edit or delete entries by hand.
 - `track`: the topic track the entry belongs to (lowercase name). In a track, topic-scout uses only that track's entries as material; the duplicate check still covers every entry.
 
