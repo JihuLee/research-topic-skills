@@ -2,8 +2,16 @@
 """freeze.py - pre-register decision thresholds before seeing results (Python stdlib only).
 
   template                  print a skeleton thresholds JSON
-  freeze FILE.json          hash the canonical JSON, write FILE.json.sha256 and a snapshot
-                            FILE.json.frozen.json; refuses if a different hash is already recorded
+  freeze FILE.json (--smoke SMOKE.json | --no-smoke REASON)
+                            hash the canonical JSON, write FILE.json.sha256 and a snapshot
+                            FILE.json.frozen.json; refuses if a different hash is already recorded.
+                            SMOKE.json holds what a small run measured on the two fixtures:
+                            {"known_good": 0.41, "null_fixture": 0.01, "log": "path"}. Freeze refuses
+                            when either fails its fixture's "direction": at_least (measured >=
+                            expected - tolerance), at_most (measured <= expected + tolerance) or
+                            abs_at_most (|measured| <= expected + tolerance). Without a direction the
+                            measured value must be within expected +/- tolerance. The smoke result or
+                            the reason for skipping it is kept in FILE.json.smoke.json
   verify FILE.json          recompute and compare with FILE.json.sha256 (exit 1 on mismatch)
   amend FILE.json --reason TEXT [--after-results]
                             re-freeze an edited file and append {date, old, new, reason, changes}
@@ -36,8 +44,10 @@ TEMPLATE = {
     "kill_if": "oracle_headroom < headroom_multiplier * min_effect",
     "inconclusive_if": "n_units < 200 or ci_width > 2 * min_effect",
     "blocked_if": "known_good fixture fails or required asset unavailable",
-    "known_good": {"fixture": "describe the synthetic input where the effect exists", "expected": 0.0, "tolerance": 0.0},
-    "null_fixture": {"fixture": "describe the input where the effect is absent", "expected": 0.0, "tolerance": 0.0},
+    "known_good": {"fixture": "describe the synthetic input where the effect exists", "expected": 0.0, "tolerance": 0.0,
+                   "direction": "at_least"},
+    "null_fixture": {"fixture": "describe the input where the effect is absent", "expected": 0.0, "tolerance": 0.0,
+                     "direction": "abs_at_most"},
     "baselines": ["native", "common_default", "simplest_key_info", "equal_compute"],
     "budget": {"gpu_hours": 0, "download_gb": 0, "wall_clock_hours": 0},
 }
@@ -98,6 +108,38 @@ def relaxing(diff):
     return bad
 
 
+# Fixture "direction" -> (test on measured, expected, tolerance; how the limit reads in a message).
+DIRECTIONS = {
+    "at_least": (lambda got, want, tol: got >= want - tol, "at least {want} - {tol}"),
+    "at_most": (lambda got, want, tol: got <= want + tol, "at most {want} + {tol}"),
+    "abs_at_most": (lambda got, want, tol: abs(got) <= want + tol, "an absolute value of at most {want} + {tol}"),
+    None: (lambda got, want, tol: abs(got - want) <= tol, "{want} +/- {tol}"),
+}
+
+
+def smoke_problems(obj, smoke):
+    """Why the measured fixtures do not support these thresholds (empty list = fine)."""
+    def number(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+    out = []
+    for key in ("known_good", "null_fixture"):
+        spec = obj.get(key) if isinstance(obj.get(key), dict) else {}
+        want, tol, got = spec.get("expected"), spec.get("tolerance"), smoke.get(key)
+        if not (number(want) and number(tol) and number(got)):
+            out.append(f"{key}: expected, tolerance and the measured value must all be JSON numbers")
+            continue
+        direction = spec.get("direction")
+        if not (direction is None or isinstance(direction, str) and direction in DIRECTIONS):
+            out.append(f"{key}: direction must be at_least, at_most or abs_at_most, not {direction!r}")
+            continue
+        passes, limit = DIRECTIONS[direction]
+        if not passes(got, want, tol):
+            out.append(f"{key}: measured {got}, expected {limit.format(want=want, tol=tol)}")
+    if not smoke.get("log"):
+        out.append("log: missing path to the smoke run's output")
+    return out
+
+
 def write_frozen(file, obj, h):
     with open(file + ".sha256", "w", encoding="utf-8") as fh:
         fh.write(f"{h}  {file} (canonical-json)\n")
@@ -118,6 +160,9 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("template")
     sp = sub.add_parser("freeze"); sp.add_argument("file")
+    how = sp.add_mutually_exclusive_group(required=True)
+    how.add_argument("--smoke", metavar="SMOKE.json", help="measured known-good and null fixture values")
+    how.add_argument("--no-smoke", metavar="REASON", help="freeze without a smoke run and record why")
     sp = sub.add_parser("verify"); sp.add_argument("file")
     sp = sub.add_parser("amend"); sp.add_argument("file"); sp.add_argument("--reason", required=True)
     sp.add_argument("--after-results", action="store_true",
@@ -140,7 +185,22 @@ def main(argv=None):
         if old_h and old_h != h:
             print(f"ERROR: {a.file} is already frozen with a different hash; use amend --reason", file=sys.stderr)
             return 1
+        if a.smoke:
+            with open(a.smoke, encoding="utf-8") as fh:
+                smoke = json.load(fh)
+            bad = smoke_problems(obj, smoke)
+            if bad:
+                print("ERROR: the smoke run does not support these thresholds; nothing was frozen: "
+                      + "; ".join(bad), file=sys.stderr)
+                return 1
+        else:
+            if not a.no_smoke.strip():
+                print("ERROR: --no-smoke needs a reason", file=sys.stderr)
+                return 1
+            smoke = {"skipped": a.no_smoke}
         write_frozen(a.file, obj, h)
+        with open(a.file + ".smoke.json", "w", encoding="utf-8") as fh:
+            json.dump(smoke, fh, indent=2, ensure_ascii=False)
         print(h)
         return 0
     if a.cmd == "amend":

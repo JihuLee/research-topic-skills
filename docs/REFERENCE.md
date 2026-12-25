@@ -316,7 +316,7 @@ All scripts use only the Python standard library.
 | `report_lint.py` | all | `gate OUT_DIR`: summary schema, kill evidence, four baselines, B0, coverage, and the human reports. `scout OUT_DIR`: candidate records and the human reports. `human REPORT.md`: one human report. `brief`: unfilled fields, placeholders, literature URL count, threshold hash |
 | `ledger.py` | all | `validate`, `list`, `check` (near-duplicates; `--also` for other wordings), `saturation` (sub-tasks whose last 3+ entries were rejected), `revivals` (revival conditions and killer reasons without titles; `--track` / `--exclude-track`), `family` (a topic's revision chain and how many revisions ended as near misses), `add` (including `--from-summary`), `update` (keeps `history`), `index` (writes `ledger_index.md`; also after every add or update) |
 | `lessons.py` | gate | `select` (lessons for a run, by tier and tags), `similar`, `apply` (add, edit, adopt, merge, archive), `tally` (counters from `gate_summary.json`), `review` (tidy-up candidates), `mark-reviewed` |
-| `freeze.py` | gate, brief | `template`; `freeze` (sha256 of canonical JSON plus a snapshot; refuses to re-freeze a changed file); `verify`; `amend --reason [--after-results]` (logs every change; after results it accepts only provably tighter numbers and refuses changed prose conditions) |
+| `freeze.py` | gate, brief | `template`; `freeze --smoke SMOKE.json | --no-smoke REASON` (sha256 of canonical JSON plus a snapshot; one of the two options is required; refuses when a known-good or null fixture misses its limit, read with the fixture's `direction`: `at_least`, `at_most` or `abs_at_most`, else `expected ± tolerance`; the smoke result or skip reason goes to `FILE.json.smoke.json`; refuses to re-freeze a changed file); `verify`; `amend --reason [--after-results]` (logs every change; after results it accepts only provably tighter numbers, and refuses changed prose conditions and changed fixture directions) |
 | `corpus_scan.py` | scout | Indexes leads in a corpus; refuses the home directory, the root, and folders that contain the home directory |
 | `scout_settings.py` | scout | Fills level, depth, corpus, field, cutoff, output directory, extra language and scope/track from explicit flags, then the profile, then the defaults; creates a new track when given a focus; prints the settings card |
 | `tracks.py` | scout | `new`, `edit`, `list`, `show` (focus, next candidate id, every earlier candidate including the track's ledger entries), `record` (adds a scout run's candidates to the track) |
@@ -407,6 +407,9 @@ python3 tools/validate_skills.py                          # Agent Skills spec, p
 
 ## Changelog
 
+- **1.2.0** — Thresholds are frozen only after a fixture smoke.
+  - `freeze.py freeze` requires `--smoke SMOKE.json` (the known-good and null fixtures run on a small sample) or `--no-smoke "reason"`. It refuses to freeze when a fixture misses its limit, and records the smoke or the reason in `FILE.json.smoke.json`.
+  - Fixtures can state a `direction` (`at_least`, `at_most`, `abs_at_most`). A known-good input far better than its limit no longer fails. After results, a direction cannot be changed.
 - **1.1.0** — Lessons from running the scout, gate and B0 loop over many tracks.
   - Your own result anomalies (`own-b0-anomaly`), code–theory gaps and ledger revival conditions are first-class anchors and are never marked `no-anchor`.
   - New lens 10, methodological transfer: abstract tools from the ledger and `lessons.md`, even from other tracks (tools only, never topics).

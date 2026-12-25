@@ -311,7 +311,7 @@ ledger는 두 가지에 쓰인다.
 | `report_lint.py` | 모두 | `gate OUT_DIR`: summary 스키마, 탈락 근거, 대조군 4종, B0, coverage, 사람용 보고서. `scout OUT_DIR`: 후보 기록과 사람용 보고서. `human REPORT.md`: 사람용 보고서 하나. `brief`: 빈 항목, 자리표시, 문헌 URL 수, 임계값 해시 |
 | `ledger.py` | 모두 | `validate`, `list`, `check`(근접 중복; 다른 표현은 `--also`), `saturation`(최근 3개 이상 연속 탈락한 세부 태스크), `revivals`(제목 없이 부활 조건과 탈락 사유; `--track` / `--exclude-track`), `family`(주제의 수정 계열과 근접 후보로 끝난 수정 횟수), `add`(`--from-summary` 포함), `update`(`history` 기록), `index`(`ledger_index.md` 생성; add·update 뒤에도 자동) |
 | `lessons.py` | gate | `select`(층과 태그로 이번 실행에 적용할 교훈 선택), `similar`, `apply`(add, edit, adopt, merge, archive), `tally`(`gate_summary.json`에서 카운터 갱신), `review`(정리 후보), `mark-reviewed` |
-| `freeze.py` | gate, brief | `template`; `freeze`(정규화 JSON의 sha256과 스냅샷; 바뀐 파일의 재고정은 거부); `verify`(어긋나면 실패); `amend --reason [--after-results]`(수정 이력을 `.amendments.jsonl`에 남김; 결과를 본 뒤에는 확실히 강화된 숫자만 받고 산문 조건 변경은 거부) |
+| `freeze.py` | gate, brief | `template`; `freeze --smoke SMOKE.json | --no-smoke 이유`(정규화 JSON의 sha256과 스냅샷; 두 옵션 중 하나는 필수; known-good이나 null fixture가 기준을 못 맞추면 고정 거부. 기준은 fixture의 `direction`(`at_least`, `at_most`, `abs_at_most`)으로 읽고, 없으면 `expected ± tolerance`; smoke 결과나 건너뛴 이유는 `FILE.json.smoke.json`에 기록; 바뀐 파일의 재고정은 거부); `verify`(어긋나면 실패); `amend --reason [--after-results]`(수정 이력을 `.amendments.jsonl`에 남김; 결과를 본 뒤에는 확실히 강화된 숫자만 받고, 산문 조건과 fixture 방향의 변경은 거부) |
 | `corpus_scan.py` | scout | 코퍼스에서 단서 위치를 색인한다. 홈 디렉터리, 루트, 홈을 포함하는 폴더는 거부한다 |
 | `scout_settings.py` | scout | 명시한 플래그, 프로필, 기본값 순으로 level, depth, 코퍼스, 분야, 기준일, 출력 폴더, 추가 언어, 범위(트랙)를 정하고 설정 카드를 출력한다. 주제 문장을 주면 새 트랙을 만든다 |
 | `tracks.py` | scout | `new`, `edit`, `list`, `show`(주제, 다음 후보 번호, 그 트랙의 ledger 항목을 포함한 이전 후보 전체), `record`(scout 실행의 후보를 트랙에 기록) |
@@ -396,6 +396,9 @@ python3 tools/validate_skills.py               # Agent Skills 규격과 이식�
 
 ## 변경 이력
 
+- **1.2.0** — fixture smoke를 거친 뒤에만 임계값을 고정한다.
+  - `freeze.py freeze`에 `--smoke SMOKE.json`(known-good과 null fixture를 작은 표본으로 돌린 결과) 또는 `--no-smoke "이유"`가 필수다. fixture가 기준을 못 맞추면 고정하지 않고, smoke 결과나 이유를 `FILE.json.smoke.json`에 남긴다.
+  - fixture에 `direction`(`at_least`, `at_most`, `abs_at_most`)을 적을 수 있다. 기준보다 훨씬 좋은 known-good이 더는 실패하지 않는다. 결과를 본 뒤에는 방향을 바꿀 수 없다.
 - **1.1.0** — 여러 트랙에서 scout, gate, B0 루프를 돌려 보며 얻은 개선.
   - 내 실험 결과의 이상 현상(`own-b0-anomaly`), 코드–수식 불일치, ledger 부활 조건을 1등급 근거로 다루고, `no-anchor`로 감점하지 않는다.
   - 렌즈 10(방법론 이식)을 추가했다. ledger와 `lessons.md`의 추상 도구를 쓰고, 다른 트랙에서는 도구만 가져오고 주제는 가져오지 않는다.

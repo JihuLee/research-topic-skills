@@ -3,7 +3,7 @@ name: topic-scout
 description: Finds research topics tailored to one researcher. A level sets how much it uses their own papers, code and past reviews (high) versus only their field and recent literature (low); a depth sets how far it vets (quick = candidates only, standard = screen the top 3 and vet the best, full = vet the top 3 through the novelty-gate skill). Drops only objectively infeasible or already-rejected ideas. Use it when someone asks to find, brainstorm or scout research topics, follow-ups to their work, or what to work on next, in any language. For interactive use with a researcher, not for autonomous research pipelines.
 compatibility: Claude Code or Codex, used together with the novelty-gate skill. Needs web access. Python 3.8+ stdlib scripts; pymupdf optional for scanning PDFs.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Topic scout

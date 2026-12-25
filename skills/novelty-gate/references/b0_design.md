@@ -21,12 +21,14 @@ Design it so that it is **informative in both directions**. A negative result sh
 5. **Minimum effect and margin.** Choose the smallest effect worth a paper, justified by the field's typical gains or by a downstream consequence. Require oracle headroom ≥ margin × that effect.
 
 6. **Known-good attainability.** Build a synthetic or fixture input where the effect certainly exists, and a null fixture where it certainly does not. A known-good implementation must reach the thresholds on the first and not on the second. Unattainable thresholds are a classic way to kill a true hypothesis. Check them with the dtype, resolution and noise you will actually use.
-   - The gate **describes** these fixtures. Running them is part of B0 and needs the user's approval.
-   - Freezing the thresholds before the fixture runs is fine. A failed fixture means BLOCKED, not KILLED.
+   - Run both fixtures as a small smoke **before** freezing, on the setup B0 will use, and touch no B0 data. A CPU smoke of a few minutes needs no approval. A GPU or download smoke is one line in the B0 approval question.
+   - Give each fixture a `direction` in `thresholds.json`: `at_least` for a known-good that must reach a level, `abs_at_most` or `at_most` for a null that must stay small. Without it, the measured value must equal `expected` within `tolerance`, so a known-good that does better than planned is refused.
+   - Check that the PROMOTE threshold is below the largest value the endpoint can reach, and that the strongest baseline leaves room for it.
+   - If the smoke fails, fix the fixture, the readout or the threshold and freeze after that. A fixture that fails after freezing means BLOCKED, not KILLED.
 
 7. **Freeze before seeing results.**
    - Write `thresholds.json` with numbers as JSON numbers, not prose.
-   - Run `python3 scripts/freeze.py freeze thresholds.json`.
+   - Run `python3 scripts/freeze.py freeze thresholds.json --smoke smoke.json`. Use `--no-smoke "reason"` only when the smoke cannot run yet, and say so in the report.
    - Quote the hash in the report.
    - After results, thresholds may only be tightened: `freeze.py amend --after-results` refuses anything else.
 

@@ -568,12 +568,48 @@ class TestSaturationAnchorsSynthesis(unittest.TestCase):
 
 
 class TestFreeze(unittest.TestCase):
+    def test_freeze_needs_supporting_smoke(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, sm = os.path.join(d, "t.json"), os.path.join(d, "smoke.json")
+
+            def dump(path, obj):
+                with open(path, "w", encoding="utf-8") as fh:
+                    json.dump(obj, fh)
+            dump(p, {"known_good": {"expected": 0.4, "tolerance": 0.1},
+                     "null_fixture": {"expected": 0.0, "tolerance": 0.05}})
+            dump(sm, {"known_good": 0.2, "null_fixture": 0.0, "log": "smoke.log"})
+            self.assertEqual(run(freeze.main, ["freeze", p, "--smoke", sm])[0], 1)
+            self.assertFalse(os.path.exists(p + ".sha256"))
+            dump(sm, {"known_good": 0.42, "null_fixture": 0.01, "log": "smoke.log"})
+            self.assertEqual(run(freeze.main, ["freeze", p, "--smoke", sm])[0], 0)
+            self.assertTrue(os.path.exists(p + ".smoke.json"))
+
+    def test_smoke_direction(self):
+        def ok(got, want, tol, direction=None):
+            spec = {"expected": want, "tolerance": tol}
+            if direction is not None:
+                spec["direction"] = direction
+            obj = {"known_good": spec, "null_fixture": {"expected": 0.0, "tolerance": 1.0}}
+            return not freeze.smoke_problems(obj, {"known_good": got, "null_fixture": 0.0, "log": "smoke.log"})
+        for got, want, tol, direction, passes in (
+                (80, 30, 0, "at_least", True), (30, 30, 0, "at_least", True), (29, 30, 0, "at_least", False),
+                (29, 30, 2, "at_least", True), (-9, 3, 0, "at_most", True), (4, 3, 0, "at_most", False),
+                (-4, 3, 0, "abs_at_most", False), (-3, 3, 0, "abs_at_most", True), (3.5, 3, 0.5, "abs_at_most", True),
+                (80, 30, 5, None, False), (33, 30, 5, None, True),
+                (80, 30, 0, ">=", False), (80, 30, 0, ["at_least"], False), (float("nan"), 30, 0, "at_least", False)):
+            self.assertEqual(ok(got, want, tol, direction), passes, (got, want, tol, direction))
+        self.assertTrue(set(d["direction"] for d in (freeze.TEMPLATE["known_good"], freeze.TEMPLATE["null_fixture"]))
+                        <= set(freeze.DIRECTIONS))
+        old = {"known_good": {"expected": 30, "tolerance": 0, "direction": "at_least"}}
+        new = {"known_good": {"expected": 30, "tolerance": 0, "direction": "at_most"}}
+        self.assertEqual(freeze.relaxing(list(freeze.changes(old, new))), ["$.known_good.direction"])
+
     def test_roundtrip_and_tamper(self):
         d = tempfile.mkdtemp()
         try:
             p = os.path.join(d, "thresholds.json")
             dump({"min_effect": 0.4, "kill_if": "x"}, p)
-            rc, out = run(freeze.main, ["freeze", p])
+            rc, out = run(freeze.main, ["freeze", p, "--no-smoke", "unit test"])
             self.assertEqual(rc, 0)
             dump({"kill_if": "x", "min_effect": 0.4}, p, indent=4)  # reformat only
             rc, _ = run(freeze.main, ["verify", p])
@@ -582,7 +618,7 @@ class TestFreeze(unittest.TestCase):
             rc, _ = run(freeze.main, ["verify", p])
             self.assertEqual(rc, 1)
             dump({"min_effect": "0.4"}, p)
-            rc, out = run(freeze.main, ["freeze", p])
+            rc, out = run(freeze.main, ["freeze", p, "--no-smoke", "unit test"])
             self.assertIn("looks like a number", out)
             dump({"min_effect": 0.5}, p)
             rc, _ = run(freeze.main, ["amend", p, "--reason", "tighten before results"])
@@ -600,9 +636,9 @@ class TestFreeze(unittest.TestCase):
             p = os.path.join(d, "thresholds.json")
             base = {"min_effect": 0.4, "kill_if": "x", "baselines": ["native", "default"], "budget": {"gpu_hours": 4}}
             dump(base, p)
-            self.assertEqual(run(freeze.main, ["freeze", p])[0], 0)
+            self.assertEqual(run(freeze.main, ["freeze", p, "--no-smoke", "unit test"])[0], 0)
             dump(dict(base, min_effect=0.3), p)
-            rc, _ = run(freeze.main, ["freeze", p])
+            rc, _ = run(freeze.main, ["freeze", p, "--no-smoke", "unit test"])
             self.assertEqual(rc, 1)  # re-freezing a changed file is refused
             for relaxed in (dict(base, min_effect=0.3), dict(base, kill_if="y"), dict(base, baselines=["native"]),
                             dict(base, budget={"gpu_hours": 8})):
@@ -652,7 +688,7 @@ class TestReportLint(unittest.TestCase):
         try:
             thr = os.path.join(d, "thresholds.json")
             dump({"min_effect": 0.4}, thr)
-            run(freeze.main, ["freeze", thr])
+            run(freeze.main, ["freeze", thr, "--no-smoke", "unit test"])
             h = read(thr + ".sha256").split()[0]
             parts = ["# Filled brief"]
             for sid in lint.DEFAULT_SECTIONS:
