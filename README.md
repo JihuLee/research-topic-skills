@@ -110,6 +110,9 @@ They save the answers in `~/research-profile/`. Edit `profile.md` there whenever
 - They are meant for working with a person, not for autonomous research pipelines. To keep a pipeline from using them, set `RESEARCH_TOPIC_SKILLS_DISABLE=1` in its environment.
 - For more literature searches per day, set a free OpenAlex key: `export OPENALEX_API_KEY=...`
 
+### Optional: a second model family
+[idea-duo](https://github.com/JihuLee/idea-duo) is a separate skill in which Claude and a Codex (GPT) model each propose ideas without seeing the other's, then attack the ones you pick. You could give it the open problems and quotes in a scout's `landscape.md` (not the candidates) for more ideas, which still need an anchor. You could also use its attack step as the second-model adversary in novelty-gate's step 6. This combination has not been tested yet. It needs a Codex CLI login, and what it sends goes to OpenAI, so leave out unpublished results you want to keep private.
+
 Everything else is in the **[reference](docs/REFERENCE.md)**: how verdicts are made, the profile format, outputs, scripts and development.
 
 ## License
