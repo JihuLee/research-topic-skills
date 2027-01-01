@@ -111,7 +111,7 @@ They save the answers in `~/research-profile/`. Edit `profile.md` there whenever
 - For more literature searches per day, set a free OpenAlex key: `export OPENALEX_API_KEY=...`
 
 ### Optional: a second model family
-[idea-duo](https://github.com/JihuLee/idea-duo) is a separate skill in which Claude and a Codex (GPT) model each propose ideas without seeing the other's, then attack the ones you pick. You could give it the open problems and quotes in a scout's `landscape.md` (not the candidates) for more ideas, which still need an anchor. You could also use its attack step as the second-model adversary in novelty-gate's step 6. This combination has not been tested yet. It needs a Codex CLI login, and what it sends goes to OpenAI, so leave out unpublished results you want to keep private.
+[duo-skills](https://github.com/JihuLee/duo-skills) is a separate skill set. In its `idea-duo` skill, Claude and a Codex (GPT) model each propose ideas without seeing the other's, then attack the ones you pick. You could give it the open problems and quotes in a scout's `landscape.md` (not the candidates) for more ideas, which still need an anchor. You could also use its attack step as the second-model adversary in novelty-gate's step 6. This combination has not been tested yet. It needs a Codex CLI login, and what it sends goes to OpenAI, so leave out unpublished results you want to keep private.
 
 Everything else is in the **[reference](docs/REFERENCE.md)**: how verdicts are made, the profile format, outputs, scripts and development.
 

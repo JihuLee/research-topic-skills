@@ -45,4 +45,4 @@ Decide, with named evidence, whether an idea deserves a pilot. If not, report th
 - Family E is not optional: forward citations of the closest prior find the weeks-old competitor that keyword search misses.
 - Abstracts rarely decide anything; the dropped term or restrictive assumption sits in the method section or appendix.
 - "Rankings flip under a better metric" counts only if theory does not force the flip. "Apply X to Y" passes only if the failure point of naive transfer is defined.
-- A second model family, if available, is a good adversary for step 6 (for example the attack step of the separate idea-duo skill, if installed; it sends the text to another provider).
+- A second model family, if available, is a good adversary for step 6 (for example the attack step of idea-duo from the separate duo-skills set, if installed; it sends the text to another provider).
